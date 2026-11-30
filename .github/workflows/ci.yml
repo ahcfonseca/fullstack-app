@@ -84,15 +84,7 @@ jobs:
         run: npm run check
 
       - name: Apply migrations
-        env:
-          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
-        run: |
-          for migration in migrations/*.sql; do
-            echo "Applying $migration"
-            docker exec -i "$POSTGRES_CONTAINER" \
-              psql -U b2b -d b2b_test \
-              -v ON_ERROR_STOP=1 --single-transaction < "$migration"
-          done
+        run: npm run migrate
 
       - name: Run API tests
         run: npm run test:ci

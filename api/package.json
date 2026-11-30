@@ -12,7 +12,8 @@
     "start": "node dist/server.js",
     "start:e2e": "tsx --env-file=.env.e2e src/server-e2e.ts",
     "seed:e2e": "tsx --env-file=.env.e2e src/seed-e2e.ts",
-    "test:ci": "tsx --test src/app.test.ts"
+    "test:ci": "tsx --test src/app.test.ts",
+    "migrate": "tsx src/migrate.ts"
   },
   "dependencies": {
     "argon2": "^0.45.2",
