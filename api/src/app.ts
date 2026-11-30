@@ -1,3 +1,4 @@
+import { attachDatabasePool } from '@vercel/functions';
 import express from 'express';
 import helmet from 'helmet';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -13,7 +14,6 @@ import {
   PaymentEventConflict,
   processPaymentEvent,
 } from './payments.js';
-
 
 
 const loginSchema = z.object({
@@ -98,7 +98,13 @@ export function buildApp(databaseUrl: string) {
     connectionString: databaseUrl,
     connectionTimeoutMillis: 3000,
     statement_timeout: 5000,
+    max: 5,
+    idleTimeoutMillis: 5000,
   });
+
+  if (process.env.VERCEL === '1') {
+    attachDatabasePool(db);
+  }
 
   const isProduction = process.env.NODE_ENV === 'production';
 
