@@ -1805,6 +1805,141 @@ test('reports unavailability when the database cannot be accessed', async (t) =>
     assert.deepEqual(health.body, { status: 'ok' });
 });
 
+test('assigns a unique request ID to each response', async (t) => {
+    const { app, close } = buildApp(process.env.DATABASE_URL!);
+    t.after(close);
+
+    const first = await request(app).get('/health');
+    const second = await request(app).get('/health');
+
+    assert.equal(first.status, 200);
+    assert.equal(second.status, 200);
+
+    const firstId = first.headers['x-request-id'];
+    const secondId = second.headers['x-request-id'];
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+    assert.equal(typeof firstId, 'string');
+    assert.equal(typeof secondId, 'string');
+    assert.match(firstId, uuidPattern);
+    assert.match(secondId, uuidPattern);
+    assert.notEqual(firstId, secondId);
+});
+
+test('assigns a server-generated request ID to malformed requests', async (t) => {
+    const { app, close } = buildApp(process.env.DATABASE_URL!);
+    t.after(close);
+
+    const suppliedId = 'client-supplied-request-id';
+    const response = await request(app)
+        .post('/login')
+        .set('X-Request-Id', suppliedId)
+        .set('Content-Type', 'application/json')
+        .send('{"email":');
+
+    assert.equal(response.status, 400);
+    assert.equal(response.body.error, 'Invalid JSON body.');
+
+    const requestId = response.headers['x-request-id'];
+
+    assert.equal(typeof requestId, 'string');
+    assert.match(
+        requestId,
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+    );
+    assert.notEqual(requestId, suppliedId);
+});
+
+test('logs completed requests without exposing credentials or query values', async (t) => {
+    const { app, close } = buildApp(process.env.DATABASE_URL!);
+    t.after(close);
+
+    const log = t.mock.method(console, 'info', () => {});
+    const response = await request(app)
+        .get('/health?token=sensitive-query-token')
+        .set('Authorization', 'Bearer sensitive-access-token');
+
+    assert.equal(response.status, 200);
+    assert.equal(log.mock.calls.length, 1);
+
+    const message = log.mock.calls[0].arguments[0];
+    assert.equal(typeof message, 'string');
+
+    const entry = JSON.parse(message);
+
+    assert.equal(entry.level, 'info');
+    assert.equal(entry.event, 'request_completed');
+    assert.equal(entry.requestId, response.headers['x-request-id']);
+    assert.equal(entry.method, 'GET');
+    assert.equal(entry.route, '/health');
+    assert.equal(entry.status, 200);
+    assert.equal(typeof entry.timestamp, 'string');
+    assert.ok(Number.isFinite(Date.parse(entry.timestamp)));
+    assert.equal(typeof entry.durationMs, 'number');
+    assert.ok(Number.isFinite(entry.durationMs));
+    assert.ok(entry.durationMs >= 0);
+    assert.ok(!message.includes('sensitive-query-token'));
+    assert.ok(!message.includes('sensitive-access-token'));
+});
+
+test('logs route patterns instead of resource IDs', async (t) => {
+    const { app, close } = buildApp(process.env.DATABASE_URL!);
+    t.after(close);
+
+    const log = t.mock.method(console, 'info', () => {});
+    const response = await request(app).get('/orders/987654321');
+
+    assert.equal(response.status, 401);
+    assert.equal(log.mock.calls.length, 1);
+
+    const message = log.mock.calls[0].arguments[0];
+    assert.equal(typeof message, 'string');
+
+    const entry = JSON.parse(message);
+
+    assert.equal(entry.route, '/orders/:id');
+    assert.equal(entry.status, 401);
+    assert.equal(entry.requestId, response.headers['x-request-id']);
+    assert.ok(!message.includes('987654321'));
+});
+
+test('correlates unexpected error logs with the response request ID', async (t) => {
+    const databaseUrl = new URL(process.env.DATABASE_URL!);
+    databaseUrl.pathname = `/b2b_missing_error_${process.pid}`;
+
+    const { app, close } = buildApp(databaseUrl.toString());
+    t.after(close);
+
+    const log = t.mock.method(console, 'error', () => {});
+    t.mock.method(console, 'info', () => {});
+
+    const response = await request(app)
+        .get('/products?q=sensitive-search-value')
+        .set('Authorization', 'Bearer sensitive-access-token');
+
+    assert.equal(response.status, 500);
+    assert.deepEqual(response.body, { error: 'Internal server error.' });
+    assert.equal(log.mock.calls.length, 1);
+
+    const message = log.mock.calls[0].arguments[0];
+    assert.equal(typeof message, 'string');
+
+    const entry = JSON.parse(message);
+
+    assert.equal(entry.level, 'error');
+    assert.equal(entry.event, 'request_failed');
+    assert.equal(entry.requestId, response.headers['x-request-id']);
+    assert.equal(entry.method, 'GET');
+    assert.equal(entry.route, '/products');
+    assert.equal(entry.status, 500);
+    assert.equal(typeof entry.timestamp, 'string');
+    assert.ok(Number.isFinite(Date.parse(entry.timestamp)));
+    assert.ok(!message.includes('sensitive-search-value'));
+    assert.ok(!message.includes('sensitive-access-token'));
+    assert.ok(!message.includes(databaseUrl.toString()));
+    assert.ok(!message.includes(databaseUrl.pathname.slice(1)));
+});
+
 test('reports readiness when the database is available', async (t) => {
     const { app, close } = buildApp(process.env.DATABASE_URL!);
     t.after(close);

@@ -1,6 +1,6 @@
 import express from 'express';
 import helmet from 'helmet';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { z } from 'zod';
 import { authenticate, requireAdmin } from './auth.js';
@@ -13,6 +13,7 @@ import {
   PaymentEventConflict,
   processPaymentEvent,
 } from './payments.js';
+
 
 
 const loginSchema = z.object({
@@ -67,6 +68,32 @@ const productDetailsSchema = z.object({
 
 export function buildApp(databaseUrl: string) {
   const app = express();
+
+  app.use((request, response, next) => {
+    const requestId = randomUUID();
+    const startedAt = performance.now();
+
+    response.locals.requestId = requestId;
+    response.setHeader('X-Request-Id', requestId);
+
+    response.once('finish', () => {
+      console.info(JSON.stringify({
+        timestamp: new Date().toISOString(),
+        level: 'info',
+        event: 'request_completed',
+        requestId,
+        method: request.method,
+        route: request.route?.path ?? 'unmatched',
+        status: response.statusCode,
+        durationMs: Number(
+          (performance.now() - startedAt).toFixed(2),
+        ),
+      }));
+    });
+
+    next();
+  });
+
   const db = new Pool({
     connectionString: databaseUrl,
     connectionTimeoutMillis: 3000,

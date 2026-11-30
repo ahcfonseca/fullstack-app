@@ -2,7 +2,7 @@ import type { ErrorRequestHandler } from 'express';
 
 export const errorHandler: ErrorRequestHandler = (
     error: unknown,
-    _request,
+    request,
     response,
     next,
 ) => {
@@ -32,7 +32,15 @@ export const errorHandler: ErrorRequestHandler = (
         return;
     }
 
-    console.error('Unhandled request error.');
+    console.error(JSON.stringify({
+        timestamp: new Date().toISOString(),
+        level: 'error',
+        event: 'request_failed',
+        requestId: response.locals.requestId,
+        method: request.method,
+        route: request.route?.path ?? 'unmatched',
+        status: 500,
+    }));
 
     response.status(500).json({
         error: 'Internal server error.',
