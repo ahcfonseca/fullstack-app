@@ -1,0 +1,89 @@
+.section {
+  padding-block: 0 var(--space-16);
+  scroll-margin-top: var(--space-6);
+}
+
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 666fr) minmax(0, 646fr);
+  overflow: hidden;
+  border-radius: var(--radius-panel);
+  background: var(--color-surface-feature);
+  color: var(--color-text-inverse);
+  --color-focus: var(--color-focus-inverse);
+}
+
+.copy {
+  padding: 3.25rem var(--space-14);
+}
+
+.eyebrow {
+  color: var(--color-accent);
+  font-size: 0.625rem;
+  font-weight: var(--font-weight-medium);
+}
+
+.title {
+  margin-top: var(--space-8);
+  font-size: var(--font-size-feature);
+  font-weight: var(--font-weight-medium);
+  line-height: 1;
+  letter-spacing: var(--letter-spacing-heading);
+}
+
+.description {
+  margin-top: var(--space-8);
+  color: var(--color-text-inverse-muted);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-body);
+}
+
+.cta {
+  min-height: var(--space-12);
+  margin-top: var(--space-6);
+  text-decoration: none;
+}
+
+.cta span {
+  font-size: 1.125rem;
+}
+
+.visual {
+  position: relative;
+  min-height: 30.4375rem;
+}
+
+.image {
+  object-fit: cover;
+  object-position: center;
+}
+
+@media (max-width: 55rem) {
+  .section {
+    padding-bottom: var(--space-8);
+  }
+
+  .panel {
+    grid-template-columns: minmax(0, 1fr);
+    border-radius: 1rem;
+  }
+
+  .copy {
+    padding: var(--space-8) 1.625rem;
+  }
+
+  .title {
+    margin-top: var(--space-6);
+    font-size: clamp(2.25rem, 10.75vw, 3.5rem);
+    line-height: 1.05;
+  }
+
+  .description {
+    margin-top: var(--space-6);
+  }
+
+  .visual {
+    min-height: 0;
+    aspect-ratio: 350 / 310;
+  }
+}

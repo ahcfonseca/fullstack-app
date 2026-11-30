@@ -1,0 +1,54 @@
+'use client';
+
+import { Button } from "@/components/ui/button";
+import { useCart } from '@/features/cart/cart-provider';
+import Image from "next/image";
+import type { Product } from "./product";
+import styles from "./product-card.module.css";
+
+const priceFormatter = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+});
+
+export function ProductCard({ product }: { product: Product }) {
+  const { items, addItem, checkoutLocked } = useCart();
+
+  const quantityInCart = items.find(
+    (item) => item.product.id === product.id,
+  )?.quantity ?? 0;
+
+  const quantityLimit = Math.min(product.stock, 100);
+
+  return (
+    <article className={styles.card} aria-labelledby={product.id + "-name"}>
+      <div className={styles.visual}>
+        {product.imageUrl ? <Image
+          src={product.imageUrl}
+          alt={product.name}
+          fill
+          sizes="(max-width: 600px) 45vw, (max-width: 1024px) 44vw, (max-width: 1440px) 23vw, 313px"
+          className={styles.image}
+        /> : <span className={styles.placeholder}>Image unavailable</span>}
+      </div>
+      <div className={styles.details}>
+        <div className={styles.heading}>
+          <h3 id={product.id + "-name"}>{product.name}</h3>
+          <p>{priceFormatter.format(product.priceCents / 100)}</p>
+        </div>
+        <p className={styles.description}>{product.description}</p>
+      </div>
+      <div className={styles.actions}>
+        <Button variant="secondary" className={styles.addButton} disabled={checkoutLocked || quantityInCart >= quantityLimit}
+          onClick={() => addItem(product)} aria-label={"Add " + product.name + " to bag"}>
+          {product.stock === 0 ? "Out of stock" : <>
+            <span className={styles.desktopLabel}>Add to bag +</span>
+            <span className={styles.mobileLabel}>+ Add</span>
+          </>}
+        </Button>
+      </div>
+    </article>
+  );
+}

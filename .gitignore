@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Build output
+dist/
+.next/
+.next-e2e/
+out/
+build/
+*.tsbuildinfo
+
+# Test output
+coverage/
+test-results/
+playwright-report/
+
+# Logs
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db

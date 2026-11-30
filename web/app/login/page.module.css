@@ -1,0 +1,31 @@
+.main {
+    flex: 1;
+    padding-block: var(--space-16);
+}
+
+.panel {
+    width: 100%;
+    max-width: 26rem;
+    margin-inline: auto;
+}
+
+.back {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--control-min-height);
+    margin-bottom: var(--space-8);
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
+}
+
+.title {
+    font-size: var(--font-size-heading);
+    font-weight: var(--font-weight-medium);
+    letter-spacing: var(--letter-spacing-heading);
+    line-height: var(--line-height-heading);
+}
+
+.description {
+    margin-block: var(--space-4) var(--space-8);
+    color: var(--color-text-muted);
+}

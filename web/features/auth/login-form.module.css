@@ -1,0 +1,30 @@
+.form {
+    display: grid;
+    gap: var(--space-6);
+}
+
+.field {
+    display: grid;
+    gap: var(--space-2);
+}
+
+.field label {
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-medium);
+}
+
+.field input {
+    width: 100%;
+    min-height: var(--control-min-height);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-field);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+}
+
+.error {
+    color: var(--color-danger);
+    font-size: var(--font-size-small);
+}

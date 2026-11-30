@@ -1,0 +1,91 @@
+.footer {
+  padding-block: var(--space-14) var(--space-6);
+  background: var(--color-surface-inverse);
+  color: var(--color-text-inverse);
+  --color-focus: var(--color-focus-inverse);
+}
+
+.content {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-16);
+  padding-bottom: var(--space-10);
+}
+
+.brand {
+  display: inline-block;
+  font-size: 6rem;
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+  letter-spacing: -0.07em;
+}
+
+.brand strong {
+  font-weight: var(--font-weight-bold);
+}
+
+.brand span {
+  font-weight: 300;
+}
+
+.statement {
+  margin-top: var(--space-4);
+  color: var(--color-text-inverse-muted);
+  font-size: var(--font-size-small);
+  line-height: 1.4;
+}
+
+.navigation {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-8);
+  max-width: 30rem;
+}
+
+.navigation h2 {
+  margin-bottom: var(--space-2);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
+}
+
+.navigation li {
+  color: var(--color-text-inverse-muted);
+  font-size: var(--font-size-caption);
+  line-height: 1.4;
+}
+
+.navigation li a,
+.navigation li span {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-min-height);
+}
+
+.navigation a:hover,
+.brand:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
+.legal {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--color-border-inverse);
+  color: var(--color-text-inverse-muted);
+  font-size: 0.6875rem;
+}
+
+.legalLinks { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+
+@media (max-width: 55rem) {
+  .footer { padding-top: var(--space-10); }
+  .content { grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
+  .brand { font-size: clamp(2.5rem, 12vw, 5rem); }
+  .navigation { width: 100%; gap: var(--space-6); max-width: none; }
+  .navigation h2, .navigation li { font-size: 0.6875rem; }
+  .legal { flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+}

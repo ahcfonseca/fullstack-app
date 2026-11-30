@@ -1,0 +1,41 @@
+.form,
+.confirmation {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+
+.submit {
+  width: 100%;
+}
+
+.error {
+  color: var(--color-danger);
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+
+.notice {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.confirmation {
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.confirmation h3 {
+  font-size: 1.25rem;
+  font-weight: var(--font-weight-semibold);
+}
+
+.orderNumber {
+  overflow-wrap: anywhere;
+}
+
+.total {
+  font-weight: var(--font-weight-semibold);
+}

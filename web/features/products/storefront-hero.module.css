@@ -1,0 +1,149 @@
+.hero {
+  padding-block: 3.125rem var(--space-10);
+  background: var(--color-surface-hero);
+}
+
+.composition {
+  display: grid;
+  grid-template-columns: minmax(0, 565fr) minmax(0, 717fr);
+  align-items: center;
+  gap: 1.875rem;
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: 0.6875rem;
+  font-weight: var(--font-weight-semibold);
+}
+
+.dot {
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--color-focus);
+}
+
+.title {
+  margin-block: var(--space-8) var(--space-6);
+  font-size: var(--font-size-display);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-display);
+  letter-spacing: var(--letter-spacing-heading);
+}
+
+.description {
+  max-width: 23.5rem;
+  color: var(--color-text-muted);
+  line-height: var(--line-height-body);
+}
+
+.cta {
+  margin-top: var(--space-6);
+  text-decoration: none;
+}
+
+.cta span {
+  font-size: 1.25rem;
+}
+
+.figure {
+  min-width: 0;
+}
+
+.imageViewport {
+  position: relative;
+  aspect-ratio: 717 / 495;
+  overflow: hidden;
+  border-radius: var(--radius-panel);
+}
+
+/* The supplied export includes a caption below the 495px photograph. */
+.imageCrop {
+  position: absolute;
+  inset: 0 0 -5.455%;
+}
+
+.image {
+  object-fit: cover;
+  object-position: center top;
+}
+
+.caption {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  font-size: 0.6875rem;
+}
+
+.caption > span {
+  font-weight: var(--font-weight-semibold);
+}
+
+.caption a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-min-height);
+}
+
+.caption a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
+.collectionNote {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+  font-size: 0.6875rem;
+}
+
+.desktopNote,
+.mobileNote {
+  color: var(--color-text-muted);
+  font-size: 0.625rem;
+}
+
+.mobileNote {
+  display: none;
+}
+
+@media (max-width: 55rem) {
+  .hero {
+    padding-block: var(--space-8) var(--space-6);
+  }
+
+  .composition {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+
+  .title {
+    margin-block: var(--space-5) var(--space-6);
+    font-size: clamp(2.75rem, 13.33vw, 4.5rem);
+  }
+
+  .imageViewport {
+    aspect-ratio: 350 / 334;
+    border-radius: 1rem;
+  }
+
+  .collectionNote {
+    margin-top: var(--space-2);
+  }
+
+  .desktopNote {
+    display: none;
+  }
+
+  .mobileNote {
+    display: inline;
+  }
+}

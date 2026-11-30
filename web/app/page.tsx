@@ -1,0 +1,49 @@
+﻿import { SiteHeader } from "@/components/layout/site-header";
+
+import { StorefrontHero } from "@/features/products/storefront-hero";
+import { Suspense } from 'react';
+import { Container } from '@/components/layout/container';
+import { ProductCatalogSection } from '@/features/products/product-catalog-section';
+import { AudioCampaign } from "@/features/products/audio-campaign";
+import { ServicePromises } from "@/components/layout/service-promises";
+import { Journal } from "@/features/journal/journal";
+import { Newsletter } from "@/features/newsletter/newsletter";
+import { SiteFooter } from "@/components/layout/site-footer";
+import { AccountStatus } from '@/features/auth/account-status';
+
+export default function Home() {
+  return (
+    <>
+      <SiteHeader
+        account={
+          <Suspense fallback={<span role="status">Loading account...</span>}>
+            <AccountStatus />
+          </Suspense>
+        }
+      />
+      <main id="main-content" tabIndex={-1} className="flex-1">
+        <StorefrontHero
+          imageSrc="/images/hero-product.png"
+          imageAlt="Sage green Studio One wireless headphones on a soft green background"
+        />
+        <Suspense
+          fallback={
+            <Container>
+              <p role="status">Loading products...</p>
+            </Container>
+          }
+        >
+          <ProductCatalogSection />
+        </Suspense>
+        <AudioCampaign
+          imageSrc="/images/Everyday listening campaign.png"
+          imageAlt="A person enjoying music outdoors wearing sage green headphones"
+        />
+        <ServicePromises />
+        <Journal />
+        <Newsletter />
+      </main>
+      <SiteFooter />
+    </>
+  );
+}
