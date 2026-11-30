@@ -3,7 +3,9 @@ import { loadConfig } from './config.js';
 
 const config = loadConfig();
 
-const { app, close } = buildApp(config.DATABASE_URL);
+const { app, close } = buildApp(config.DATABASE_URL, {
+  internalApiKey: config.API_INTERNAL_KEY,
+});
 const server = app.listen(config.PORT, config.HOST, () => {
   console.log(`API listening on ${config.HOST}:${config.PORT}`);
 });

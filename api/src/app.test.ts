@@ -6,9 +6,37 @@ import test, { before } from 'node:test';
 import { Pool } from 'pg';
 import request from 'supertest';
 import { buildApp } from './app.js';
+import { loadConfig } from './config.js';
 import { processPaymentEvent } from './payments.js';
 import { runMigrations } from './migrations.js';
 
+
+test('requires an internal API key in production configuration', () => {
+    const previousNodeEnv = process.env.NODE_ENV;
+    const previousInternalKey = process.env.API_INTERNAL_KEY;
+
+    try {
+        process.env.NODE_ENV = 'production';
+        delete process.env.API_INTERNAL_KEY;
+
+        assert.throws(
+            () => loadConfig(),
+            { message: 'Invalid environment configuration: API_INTERNAL_KEY.' },
+        );
+    } finally {
+        if (previousNodeEnv === undefined) {
+            delete process.env.NODE_ENV;
+        } else {
+            process.env.NODE_ENV = previousNodeEnv;
+        }
+
+        if (previousInternalKey === undefined) {
+            delete process.env.API_INTERNAL_KEY;
+        } else {
+            process.env.API_INTERNAL_KEY = previousInternalKey;
+        }
+    }
+});
 
 test('applies a migration and records its name', async (t) => {
     const connectionString = process.env.DATABASE_URL!;
@@ -1803,6 +1831,59 @@ test('reports unavailability when the database cannot be accessed', async (t) =>
 
     assert.equal(health.status, 200);
     assert.deepEqual(health.body, { status: 'ok' });
+});
+
+test('rejects API requests without the configured internal key', async (t) => {
+    const { app, close } = buildApp(process.env.DATABASE_URL!, {
+        internalApiKey: 'a'.repeat(64),
+    });
+    t.after(close);
+
+    const response = await request(app).get('/products');
+
+    assert.equal(response.status, 401);
+    assert.deepEqual(response.body, {
+        error: 'Internal API authentication required.',
+    });
+});
+
+test('accepts API requests with the configured internal key', async (t) => {
+    const internalApiKey = 'a'.repeat(64);
+    const { app, close } = buildApp(process.env.DATABASE_URL!, {
+        internalApiKey,
+    });
+    t.after(close);
+
+    const log = t.mock.method(console, 'info', () => {});
+    const response = await request(app)
+        .get('/products')
+        .set('X-Internal-Api-Key', internalApiKey);
+
+    assert.equal(response.status, 200);
+    assert.ok(Array.isArray(response.body.items));
+    assert.equal(log.mock.calls.length, 1);
+
+    const message = log.mock.calls[0].arguments[0];
+    assert.equal(typeof message, 'string');
+    assert.ok(!message.includes(internalApiKey));
+});
+
+test('rejects incorrect internal keys regardless of their length', async (t) => {
+    const { app, close } = buildApp(process.env.DATABASE_URL!, {
+        internalApiKey: 'a'.repeat(64),
+    });
+    t.after(close);
+
+    for (const suppliedKey of ['b'.repeat(64), 'short', 'c'.repeat(128)]) {
+        const response = await request(app)
+            .get('/products')
+            .set('X-Internal-Api-Key', suppliedKey);
+
+        assert.equal(response.status, 401);
+        assert.deepEqual(response.body, {
+            error: 'Internal API authentication required.',
+        });
+    }
 });
 
 test('assigns a unique request ID to each response', async (t) => {

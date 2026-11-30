@@ -16,9 +16,24 @@ const environmentSchema = z.object({
         'DATABASE_URL must use PostgreSQL.',
     ),
 
+    API_INTERNAL_KEY: z.string()
+        .regex(/^[a-f0-9]{64}$/i)
+        .optional(),
+
     HOST: z.string().trim().min(1).default('127.0.0.1'),
 
     PORT: z.coerce.number().int().min(1).max(65535).default(3001),
+}).superRefine((config, context) => {
+    if (
+        config.NODE_ENV === 'production' &&
+        !config.API_INTERNAL_KEY
+    ) {
+        context.addIssue({
+            code: 'custom',
+            path: ['API_INTERNAL_KEY'],
+            message: 'API_INTERNAL_KEY is required in production.',
+        });
+    }
 });
 
 export function loadConfig() {

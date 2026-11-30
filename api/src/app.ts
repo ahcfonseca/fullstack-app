@@ -1,7 +1,7 @@
 import { attachDatabasePool } from '@vercel/functions';
 import express from 'express';
 import helmet from 'helmet';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Pool } from 'pg';
 import { z } from 'zod';
 import { authenticate, requireAdmin } from './auth.js';
@@ -66,7 +66,14 @@ const productDetailsSchema = z.object({
     .default(null),
 });
 
-export function buildApp(databaseUrl: string) {
+type AppOptions = {
+  internalApiKey?: string;
+};
+
+export function buildApp(
+  databaseUrl: string,
+  options: AppOptions = {},
+) {
   const app = express();
 
   app.use((request, response, next) => {
@@ -122,6 +129,31 @@ export function buildApp(databaseUrl: string) {
   );
 
   app.use(express.json({ limit: '16kb' }));
+  if (options.internalApiKey) {
+    const expectedKeyHash = createHash('sha256')
+      .update(options.internalApiKey)
+      .digest();
+
+    app.use((request, response, next) => {
+      const suppliedKey = request.get('X-Internal-Api-Key');
+
+      const suppliedKeyHash = createHash('sha256')
+        .update(suppliedKey ?? '')
+        .digest();
+
+      const matches = timingSafeEqual(expectedKeyHash, suppliedKeyHash);
+
+      if (!suppliedKey || !matches) {
+        response.status(401).json({
+          error: 'Internal API authentication required.',
+        });
+        return;
+      }
+
+      next();
+    });
+  }
+
   app.get('/health', (_request, response) => {
     response.json({ status: 'ok' });
   });

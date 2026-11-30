@@ -2,6 +2,7 @@ import 'server-only';
 
 import { productsResponseSchema } from '@/features/products/product.schema';
 import type { ProductsResponse } from '@/features/products/product';
+import { createApiHeaders } from './headers';
 
 export async function getProducts(): Promise<ProductsResponse> {
     const apiUrl = process.env.API_URL;
@@ -13,6 +14,7 @@ export async function getProducts(): Promise<ProductsResponse> {
     const response = await fetch(
         new URL('/products', apiUrl),
         {
+            headers: createApiHeaders(),
             cache: 'no-store',
             signal: AbortSignal.timeout(5000),
         },

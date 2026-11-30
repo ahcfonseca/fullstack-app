@@ -2,6 +2,7 @@ import 'server-only';
 
 import { cookies } from 'next/headers';
 import { userSchema, type User } from '@/features/auth/user.schema';
+import { createApiHeaders } from './headers';
 
 export async function getCurrentUser(): Promise<User | null> {
     const cookieStore = await cookies();
@@ -18,9 +19,9 @@ export async function getCurrentUser(): Promise<User | null> {
     }
 
     const response = await fetch(new URL('/me', apiUrl), {
-        headers: {
+        headers: createApiHeaders({
             Authorization: `Bearer ${token}`,
-        },
+        }),
         cache: 'no-store',
         signal: AbortSignal.timeout(5000),
     });

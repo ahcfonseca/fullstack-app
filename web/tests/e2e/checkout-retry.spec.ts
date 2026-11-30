@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { productsResponseSchema } from '../../features/products/product.schema';
+import { internalApiHeaders } from '../support/api-config';
 
 test('recovers a confirmed order after its first response is lost', async ({ page, request }) => {
   async function readProduct() {
     const response = await request.get(
       'http://127.0.0.1:3101/products?q=E2E%20Retry%20Headphones',
+      { headers: internalApiHeaders },
     );
     expect(response.status()).toBe(200);
     const catalog = productsResponseSchema.parse(await response.json());

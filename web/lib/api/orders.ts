@@ -5,6 +5,7 @@ import {
     checkoutResponseSchema,
     type CheckoutInput,
 } from '@/features/checkout/checkout.schema';
+import { createApiHeaders } from './headers';
 
 export async function submitOrder(
     input: CheckoutInput,
@@ -19,11 +20,11 @@ export async function submitOrder(
 
     const response = await fetch(new URL('/orders', apiUrl), {
         method: 'POST',
-        headers: {
+        headers: createApiHeaders({
             'Content-Type': 'application/json',
             Authorization: `Bearer ${token}`,
             'Idempotency-Key': idempotencyKey,
-        },
+        }),
         body: JSON.stringify(input),
         cache: 'no-store',
         signal: AbortSignal.timeout(5000),

@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { loginResponseSchema } from '@/features/auth/login.schema';
+import { createApiHeaders } from './headers';
 
 type LoginCredentials = {
     email: string;
@@ -16,9 +17,9 @@ export async function authenticateUser(credentials: LoginCredentials) {
 
     const response = await fetch(new URL('/login', apiUrl), {
         method: 'POST',
-        headers: {
+        headers: createApiHeaders({
             'Content-Type': 'application/json',
-        },
+        }),
         body: JSON.stringify(credentials),
         cache: 'no-store',
         signal: AbortSignal.timeout(5000),
@@ -46,9 +47,9 @@ export async function revokeSession(token: string): Promise<void> {
 
     const response = await fetch(new URL('/logout', apiUrl), {
         method: 'POST',
-        headers: {
+        headers: createApiHeaders({
             Authorization: `Bearer ${token}`,
-        },
+        }),
         cache: 'no-store',
         signal: AbortSignal.timeout(5000),
     });

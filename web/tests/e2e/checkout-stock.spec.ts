@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { loginResponseSchema } from '../../features/auth/login.schema';
 import { productsResponseSchema } from '../../features/products/product.schema';
+import { internalApiHeaders } from '../support/api-config';
 
 test('preserves the bag when another order consumes the last unit', async ({ page, request }) => {
   const apiUrl = 'http://127.0.0.1:3101';
@@ -25,18 +26,23 @@ test('preserves the bag when another order consumes the last unit', async ({ pag
   await expect(page).toHaveURL('/checkout');
 
   // Complete another purchase after the browser has loaded its bag.
-  const catalogResponse = await request.get(`${apiUrl}/products?q=E2E%20Last%20Unit`);
+  const catalogResponse = await request.get(`${apiUrl}/products?q=E2E%20Last%20Unit`, {
+    headers: internalApiHeaders,
+  });
   expect(catalogResponse.status()).toBe(200);
   const catalog = productsResponseSchema.parse(await catalogResponse.json());
   const product = catalog.items.find((item) => item.sku === 'E2E-LAST-UNIT');
   if (!product) throw new Error('The E2E stock conflict product is missing.');
   expect(product.stock).toBe(1);
 
-  const loginResponse = await request.post(`${apiUrl}/login`, { data: credentials });
+  const loginResponse = await request.post(`${apiUrl}/login`, {
+    headers: internalApiHeaders,
+    data: credentials,
+  });
   expect(loginResponse.status()).toBe(200);
   const { token } = loginResponseSchema.parse(await loginResponse.json());
   const competingOrder = await request.post(`${apiUrl}/orders`, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { ...internalApiHeaders, Authorization: `Bearer ${token}` },
     data: { items: [{ productId: product.id, quantity: 1 }] },
   });
   expect(competingOrder.status()).toBe(201);
