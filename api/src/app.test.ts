@@ -196,6 +196,64 @@ test('applies only pending migrations in filename order', async (t) => {
     ]);
 });
 
+test('serializes concurrent migration runners', async (t) => {
+    const connectionString = process.env.DATABASE_URL!;
+    const schemaName = `migration_test_${randomUUID().replaceAll('-', '')}`;
+    const adminDb = new Pool({ connectionString });
+    const firstDb = new Pool({
+        connectionString,
+        options: `-c search_path=${schemaName}`,
+    });
+    const secondDb = new Pool({
+        connectionString,
+        options: `-c search_path=${schemaName}`,
+    });
+
+    t.after(async () => {
+        try {
+            await Promise.all([firstDb.end(), secondDb.end()]);
+            await adminDb.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
+        } finally {
+            await adminDb.end();
+        }
+    });
+
+    await adminDb.query(`CREATE SCHEMA "${schemaName}"`);
+    await runMigrations(firstDb, []);
+
+    const migrations = [
+        {
+            name: '001_concurrent_probe.sql',
+            sql: `SELECT pg_sleep(0.3);
+                  CREATE TABLE migration_probe (id integer PRIMARY KEY);
+                  INSERT INTO migration_probe (id) VALUES (1);`,
+        },
+    ];
+
+    const results = await Promise.allSettled([
+        runMigrations(firstDb, migrations),
+        runMigrations(secondDb, migrations),
+    ]);
+
+    for (const result of results) {
+        if (result.status === 'rejected') {
+            throw result.reason;
+        }
+    }
+
+    const probe = await firstDb.query<{ id: number }>(
+        'SELECT id FROM migration_probe',
+    );
+    assert.deepEqual(probe.rows, [{ id: 1 }]);
+
+    const applied = await firstDb.query<{ name: string }>(
+        'SELECT name FROM schema_migrations',
+    );
+    assert.deepEqual(applied.rows, [
+        { name: '001_concurrent_probe.sql' },
+    ]);
+});
+
 before(async () => {
     const databaseUrl = process.env.DATABASE_URL;
 

@@ -12,7 +12,17 @@ export async function runMigrations(
 ): Promise<void> {
     const client = await db.connect();
 
+    let lockAcquired = false;
+    let discardConnection = false;
+
     try {
+        await client.query(
+            'SELECT pg_advisory_lock($1, $2)',
+            [74201, 1],
+        );
+
+        lockAcquired = true;
+
         await client.query(`
             CREATE TABLE IF NOT EXISTS schema_migrations (
                 name text PRIMARY KEY,
@@ -52,7 +62,19 @@ export async function runMigrations(
             }
         }
     } finally {
-        client.release();
+        try {
+            if (lockAcquired) {
+                await client.query(
+                    'SELECT pg_advisory_unlock($1, $2)',
+                    [74201, 1],
+                );
+            }
+        } catch (error) {
+            discardConnection = true;
+            throw error;
+        } finally {
+            client.release(discardConnection);
+        }
     }
 }
 
