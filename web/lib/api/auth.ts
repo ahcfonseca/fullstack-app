@@ -2,6 +2,7 @@ import 'server-only';
 
 import { loginResponseSchema } from '@/features/auth/login.schema';
 import { createApiHeaders } from './headers';
+import { getLoginOrigin } from './login-origin';
 
 type LoginCredentials = {
     email: string;
@@ -15,10 +16,13 @@ export async function authenticateUser(credentials: LoginCredentials) {
         throw new Error('API_URL is missing.');
     }
 
+    const loginOrigin = await getLoginOrigin();
+
     const response = await fetch(new URL('/login', apiUrl), {
         method: 'POST',
         headers: createApiHeaders({
             'Content-Type': 'application/json',
+            'X-Login-Origin': loginOrigin,
         }),
         body: JSON.stringify(credentials),
         cache: 'no-store',

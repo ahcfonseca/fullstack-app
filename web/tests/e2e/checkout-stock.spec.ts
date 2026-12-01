@@ -36,7 +36,10 @@ test('preserves the bag when another order consumes the last unit', async ({ pag
   expect(product.stock).toBe(1);
 
   const loginResponse = await request.post(`${apiUrl}/login`, {
-    headers: internalApiHeaders,
+    headers: {
+      ...internalApiHeaders,
+      'X-Login-Origin': '127.0.0.1',
+    },
     data: credentials,
   });
   expect(loginResponse.status()).toBe(200);

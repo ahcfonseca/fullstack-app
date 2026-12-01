@@ -9,7 +9,7 @@ if (!databaseUrl) {
 
 const db = new Pool({
     connectionString: databaseUrl,
-    connectionTimeoutMillis: 3000,
+    connectionTimeoutMillis: 10000,
     statement_timeout: 30000,
 });
 

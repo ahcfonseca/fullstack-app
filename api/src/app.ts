@@ -2,11 +2,13 @@ import { attachDatabasePool } from '@vercel/functions';
 import express from 'express';
 import helmet from 'helmet';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { isIP } from 'node:net';
 import { Pool } from 'pg';
 import { z } from 'zod';
 import { authenticate, requireAdmin } from './auth.js';
 import { errorHandler } from './error-handler.js';
 import { consumeLoginAttempt } from './login-attempts.js';
+import { consumeLoginOriginAttempt } from './login-origin-attempts.js';
 import { createOrder, IdempotencyConflict, StockUnavailable } from './orders.js';
 import { verifyPassword } from './password.js';
 import { paymentEventSchema } from './payment.schema.js';
@@ -372,6 +374,24 @@ export function buildApp(
   });
 
   app.post('/login', async (request, response) => {
+    const loginOrigin = request.get('X-Login-Origin');
+
+    if (options.internalApiKey) {
+      if (!loginOrigin) {
+        response.status(400).json({
+          error: 'Login origin is required.',
+        });
+        return;
+      }
+
+      if (isIP(loginOrigin) === 0) {
+        response.status(400).json({
+          error: 'Invalid login origin.',
+        });
+        return;
+      }
+    }
+
     const parsed = loginSchema.safeParse(request.body);
 
     if (!parsed.success) {
@@ -382,6 +402,21 @@ export function buildApp(
     }
 
     const { email, password } = parsed.data;
+
+    if (options.internalApiKey && loginOrigin) {
+      const originAttempt = await consumeLoginOriginAttempt(
+        db,
+        loginOrigin,
+      );
+
+      if (!originAttempt.allowed) {
+        response.set('Retry-After', String(originAttempt.retryAfter));
+        response.status(429).json({
+          error: 'Too many login attempts. Please try again later.',
+        });
+        return;
+      }
+    }
 
     const attempt = await consumeLoginAttempt(db, email);
 
