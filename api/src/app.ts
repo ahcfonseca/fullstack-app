@@ -70,6 +70,7 @@ const productDetailsSchema = z.object({
 
 type AppOptions = {
   internalApiKey?: string;
+  databaseCa?: string;
 };
 
 export function buildApp(
@@ -105,6 +106,9 @@ export function buildApp(
 
   const db = new Pool({
     connectionString: databaseUrl,
+    ssl: options.databaseCa
+      ? { ca: options.databaseCa, rejectUnauthorized: true }
+      : undefined,
     connectionTimeoutMillis: 3000,
     statement_timeout: 5000,
     max: 5,
