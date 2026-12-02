@@ -3,35 +3,18 @@ import express from 'express';
 import helmet from 'helmet';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Pool } from 'pg';
-import { z } from 'zod';
 import { authenticate, requireAdmin } from './middleware/authenticate.js';
 import { errorHandler } from './error-handler.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
+import { createOrdersRouter } from './modules/orders/orders.routes.js';
 import { createProductsRouter } from './modules/products/products.routes.js';
 import { createUsersRouter } from './modules/users/users.routes.js';
-import { createOrder, IdempotencyConflict, StockUnavailable } from './orders.js';
 import { paymentEventSchema } from './payment.schema.js';
 import {
   PaymentEventConflict,
   processPaymentEvent,
 } from './payments.js';
 
-
-const orderSchema = z.object({
-  items: z.array(
-    z.object({
-      productId: z.number().int().min(1).max(2147483647),
-      quantity: z.number().int().min(1).max(100),
-    }),
-  ).min(1).max(20),
-}).refine(
-  ({ items }) =>
-    new Set(items.map((item) => item.productId)).size === items.length,
-  {
-    message: 'Duplicate product IDs are not allowed.',
-    path: ['items'],
-  },
-);
 
 type AppOptions = {
   internalApiKey?: string;
@@ -161,102 +144,11 @@ export function buildApp(
 
   app.use(createProductsRouter(db));
 
-  app.post('/orders', authenticate(db), async (request, response) => {
-    const parsed = orderSchema.safeParse(request.body);
-
-    if (!parsed.success) {
-      response.status(400).json({
-        error: 'Invalid order data.',
-        issues: parsed.error.issues,
-      });
-      return;
-    }
-
-    const parsedKey = z.string()
-      .min(1)
-      .max(128)
-      .regex(/^[A-Za-z0-9_-]+$/)
-      .optional()
-      .safeParse(request.get('Idempotency-Key'));
-
-    if (!parsedKey.success) {
-      response.status(400).json({
-        error: 'Invalid idempotency key.',
-      });
-      return;
-    }
-
-    try {
-      const customerId = response.locals.user.id;
-      const order = await createOrder(
-        db,
-        customerId,
-        parsed.data.items,
-        parsedKey.data,
-      );
-
-      response.status(201).json(order);
-    } catch (error) {
-      if (error instanceof StockUnavailable) {
-        response.status(409).json({
-          code: 'STOCK_UNAVAILABLE',
-          error: error.message,
-        });
-        return;
-      }
-
-      if (error instanceof IdempotencyConflict) {
-        response.status(409).json({
-          code: 'IDEMPOTENCY_CONFLICT',
-          error: error.message,
-        });
-        return;
-      }
-
-      throw error;
-    }
-  });
+  app.use(createOrdersRouter(db));
 
   app.use(createAuthRouter(db, {
     requireLoginOrigin: Boolean(options.internalApiKey),
   }));
-
-  app.get('/orders/:id', authenticate(db), async (request, response) => {
-    const parsed = z.coerce.number()
-      .int()
-      .min(1)
-      .max(2147483647)
-      .safeParse(request.params.id);
-
-    if (!parsed.success) {
-      response.status(400).json({
-        error: 'Invalid order ID.',
-      });
-      return;
-    }
-
-    const result = await db.query<{
-      id: number;
-      totalCents: number;
-      createdAt: Date;
-    }>(
-      `SELECT id, total_cents AS "totalCents", created_at AS "createdAt"
-     FROM orders
-     WHERE id = $1 AND customer_id = $2`,
-      [parsed.data, response.locals.user.id],
-    );
-
-    const order = result.rows[0];
-
-    if (!order) {
-      response.status(404).json({
-        error: 'Order not found.',
-      });
-      return;
-    }
-
-    response.json(order);
-  });
 
   app.use(createUsersRouter(db));
 

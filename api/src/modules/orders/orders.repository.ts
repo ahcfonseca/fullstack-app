@@ -1,0 +1,123 @@
+import type { Pool, PoolClient } from 'pg';
+
+type CustomerOrder = {
+  id: number;
+  totalCents: number;
+  createdAt: Date;
+};
+
+export async function findCustomerOrderById(
+  db: Pool,
+  orderId: number,
+  customerId: number,
+): Promise<CustomerOrder | undefined> {
+  const result = await db.query<CustomerOrder>(
+    `SELECT id, total_cents AS "totalCents", created_at AS "createdAt"
+     FROM orders
+     WHERE id = $1 AND customer_id = $2`,
+    [orderId, customerId],
+  );
+
+  return result.rows[0];
+}
+
+export async function claimIdempotencyKey(
+  client: PoolClient,
+  customerId: number,
+  key: string,
+  payloadHash: string,
+): Promise<boolean> {
+  const result = await client.query(
+    `INSERT INTO idempotency_keys (customer_id, key, payload_hash)
+     VALUES ($1, $2, $3)
+     ON CONFLICT (customer_id, key) DO NOTHING
+     RETURNING key`,
+    [customerId, key, payloadHash],
+  );
+
+  return result.rows.length > 0;
+}
+
+export async function findOrderByIdempotencyKey(
+  client: PoolClient,
+  customerId: number,
+  key: string,
+): Promise<{ payload_hash: string; id: number; totalCents: number } | undefined> {
+  const result = await client.query<{
+    payload_hash: string;
+    id: number;
+    totalCents: number;
+  }>(
+    `SELECT k.payload_hash, o.id, o.total_cents AS "totalCents"
+     FROM idempotency_keys k
+     JOIN orders o
+       ON o.id = k.order_id
+      AND o.customer_id = k.customer_id
+     WHERE k.customer_id = $1 AND k.key = $2`,
+    [customerId, key],
+  );
+
+  return result.rows[0];
+}
+
+export async function linkIdempotencyKeyToOrder(
+  client: PoolClient,
+  customerId: number,
+  key: string,
+  orderId: number,
+): Promise<void> {
+  await client.query(
+    `UPDATE idempotency_keys
+     SET order_id = $3
+     WHERE customer_id = $1 AND key = $2`,
+    [customerId, key, orderId],
+  );
+}
+
+export async function deductProductStock(
+  client: PoolClient,
+  productId: number,
+  quantity: number,
+): Promise<{ price_cents: number } | undefined> {
+  const result = await client.query<{ price_cents: number }>(
+    `UPDATE products
+     SET stock = stock - $2
+     WHERE id = $1 AND stock >= $2
+     RETURNING price_cents`,
+    [productId, quantity],
+  );
+
+  return result.rows[0];
+}
+
+export async function insertOrder(
+  client: PoolClient,
+  customerId: number,
+  totalCents: number,
+): Promise<{ id: number; totalCents: number }> {
+  const result = await client.query<{ id: number; totalCents: number }>(
+    `INSERT INTO orders (customer_id, total_cents)
+     VALUES ($1, $2)
+     RETURNING id, total_cents AS "totalCents"`,
+    [customerId, totalCents],
+  );
+
+  return result.rows[0];
+}
+
+export async function insertOrderItem(
+  client: PoolClient,
+  orderId: number,
+  item: {
+    productId: number;
+    quantity: number;
+    unitPriceCents: number;
+  },
+): Promise<void> {
+  await client.query(
+    `INSERT INTO order_items
+       (order_id, product_id, quantity, unit_price_cents)
+     VALUES ($1, $2, $3, $4)`,
+    [orderId, item.productId, item.quantity, item.unitPriceCents],
+  );
+}

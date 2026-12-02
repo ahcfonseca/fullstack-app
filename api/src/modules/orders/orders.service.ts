@@ -1,5 +1,13 @@
 import type { Pool } from 'pg';
 import { hashOrderItems } from './order-fingerprint.js';
+import {
+    claimIdempotencyKey,
+    deductProductStock,
+    findOrderByIdempotencyKey,
+    insertOrder,
+    insertOrderItem,
+    linkIdempotencyKeyToOrder,
+} from './orders.repository.js';
 
 export type OrderItem = {
     productId: number;
@@ -27,31 +35,19 @@ export async function createOrder(
         await client.query('BEGIN');
 
         if (idempotencyKey && payloadHash) {
-            const claim = await client.query(
-                `INSERT INTO idempotency_keys (customer_id, key, payload_hash)
-     VALUES ($1, $2, $3)
-     ON CONFLICT (customer_id, key) DO NOTHING
-     RETURNING key`,
-                [customerId, idempotencyKey, payloadHash],
+            const claimed = await claimIdempotencyKey(
+                client,
+                customerId,
+                idempotencyKey,
+                payloadHash,
             );
 
-            if (claim.rows.length === 0) {
-                const existingResult = await client.query<{
-                    payload_hash: string;
-                    id: number;
-                    totalCents: number;
-                }>(
-                    `SELECT k.payload_hash, o.id,
-              o.total_cents AS "totalCents"
-       FROM idempotency_keys k
-       JOIN orders o
-         ON o.id = k.order_id
-        AND o.customer_id = k.customer_id
-       WHERE k.customer_id = $1 AND k.key = $2`,
-                    [customerId, idempotencyKey],
+            if (!claimed) {
+                const existing = await findOrderByIdempotencyKey(
+                    client,
+                    customerId,
+                    idempotencyKey,
                 );
-
-                const existing = existingResult.rows[0];
 
                 if (!existing) {
                     throw new Error('Idempotency record has no completed order.');
@@ -85,19 +81,17 @@ export async function createOrder(
         let totalCents = 0;
 
         for (const item of sortedItems) {
-            const result = await client.query<{ price_cents: number }>(
-                `UPDATE products
-     SET stock = stock - $2
-     WHERE id = $1 AND stock >= $2
-     RETURNING price_cents`,
-                [item.productId, item.quantity],
+            const product = await deductProductStock(
+                client,
+                item.productId,
+                item.quantity,
             );
 
-            if (result.rows.length === 0) {
+            if (!product) {
                 throw new StockUnavailable('Product unavailable or insufficient stock.');
             }
 
-            const unitPriceCents = result.rows[0].price_cents;
+            const unitPriceCents = product.price_cents;
 
             totalCents += unitPriceCents * item.quantity;
 
@@ -112,33 +106,18 @@ export async function createOrder(
             });
         }
 
-        const orderResult = await client.query<{
-            id: number;
-            totalCents: number;
-        }>(
-            `INSERT INTO orders (customer_id, total_cents)
-   VALUES ($1, $2)
-   RETURNING id, total_cents AS "totalCents"`,
-            [customerId, totalCents],
-        );
-
-        const order = orderResult.rows[0];
+        const order = await insertOrder(client, customerId, totalCents);
 
         for (const item of orderItems) {
-            await client.query(
-                `INSERT INTO order_items
-       (order_id, product_id, quantity, unit_price_cents)
-     VALUES ($1, $2, $3, $4)`,
-                [order.id, item.productId, item.quantity, item.unitPriceCents],
-            );
+            await insertOrderItem(client, order.id, item);
         }
 
         if (idempotencyKey) {
-            await client.query(
-                `UPDATE idempotency_keys
-     SET order_id = $3
-     WHERE customer_id = $1 AND key = $2`,
-                [customerId, idempotencyKey, order.id],
+            await linkIdempotencyKeyToOrder(
+                client,
+                customerId,
+                idempotencyKey,
+                order.id,
             );
         }
 
