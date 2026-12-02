@@ -1,28 +1,20 @@
 import { attachDatabasePool } from '@vercel/functions';
 import express from 'express';
 import helmet from 'helmet';
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import { isIP } from 'node:net';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Pool } from 'pg';
 import { z } from 'zod';
 import { authenticate, requireAdmin } from './auth.js';
 import { errorHandler } from './error-handler.js';
-import { consumeLoginAttempt } from './login-attempts.js';
-import { consumeLoginOriginAttempt } from './login-origin-attempts.js';
+import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { createProductsRouter } from './modules/products/products.routes.js';
 import { createOrder, IdempotencyConflict, StockUnavailable } from './orders.js';
-import { verifyPassword } from './password.js';
 import { paymentEventSchema } from './payment.schema.js';
 import {
   PaymentEventConflict,
   processPaymentEvent,
 } from './payments.js';
 
-
-const loginSchema = z.object({
-  email: z.string().trim().email(),
-  password: z.string().min(1).max(128),
-});
 
 const orderSchema = z.object({
   items: z.array(
@@ -224,108 +216,9 @@ export function buildApp(
     }
   });
 
-  app.post('/login', async (request, response) => {
-    const loginOrigin = request.get('X-Login-Origin');
-
-    if (options.internalApiKey) {
-      if (!loginOrigin) {
-        response.status(400).json({
-          error: 'Login origin is required.',
-        });
-        return;
-      }
-
-      if (isIP(loginOrigin) === 0) {
-        response.status(400).json({
-          error: 'Invalid login origin.',
-        });
-        return;
-      }
-    }
-
-    const parsed = loginSchema.safeParse(request.body);
-
-    if (!parsed.success) {
-      response.status(400).json({
-        error: 'Invalid login data.',
-      });
-      return;
-    }
-
-    const { email, password } = parsed.data;
-
-    if (options.internalApiKey && loginOrigin) {
-      const originAttempt = await consumeLoginOriginAttempt(
-        db,
-        loginOrigin,
-      );
-
-      if (!originAttempt.allowed) {
-        response.set('Retry-After', String(originAttempt.retryAfter));
-        response.status(429).json({
-          error: 'Too many login attempts. Please try again later.',
-        });
-        return;
-      }
-    }
-
-    const attempt = await consumeLoginAttempt(db, email);
-
-    if (!attempt.allowed) {
-      response.set('Retry-After', String(attempt.retryAfter));
-      response.status(429).json({
-        error: 'Too many login attempts. Please try again later.',
-      });
-      return;
-    }
-
-    const result = await db.query<{
-      id: number;
-      password_hash: string;
-    }>(
-      `SELECT id, password_hash
-     FROM users
-     WHERE email = $1`,
-      [email],
-    );
-
-    const user = result.rows[0];
-
-    const passwordMatches = await verifyPassword(
-      user?.password_hash,
-      password,
-    );
-
-    if (!user || !passwordMatches) {
-      response.status(401).json({
-        error: 'Invalid email or password.',
-      });
-      return;
-    }
-
-    await db.query(
-      `DELETE FROM login_attempts
-   WHERE account_key = $1 AND expires_at = $2`,
-      [attempt.accountKey, attempt.expiresAt],
-    );
-
-    const token = randomBytes(32).toString('hex');
-
-    const tokenHash = createHash('sha256')
-      .update(token)
-      .digest('hex');
-
-    const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
-
-    await db.query(
-      `INSERT INTO sessions (token_hash, user_id, expires_at)
-   VALUES ($1, $2, $3)`,
-      [tokenHash, user.id, expiresAt],
-    );
-
-
-    response.json({ token });
-  });
+  app.use(createAuthRouter(db, {
+    requireLoginOrigin: Boolean(options.internalApiKey),
+  }));
 
   app.get('/orders/:id', authenticate(db), async (request, response) => {
     const parsed = z.coerce.number()
@@ -386,22 +279,6 @@ export function buildApp(
     }
 
     response.json(user);
-  });
-
-  app.post('/logout', authenticate(db), async (request, response) => {
-    const authorization = request.get('Authorization')!;
-    const token = authorization.slice('Bearer '.length);
-
-    const tokenHash = createHash('sha256')
-      .update(token)
-      .digest('hex');
-
-    await db.query(
-      'DELETE FROM sessions WHERE token_hash = $1',
-      [tokenHash],
-    );
-
-    response.status(204).send();
   });
 
   if (process.env.NODE_ENV !== 'production') {
