@@ -10,6 +10,8 @@
     "src/**/*.test.ts",
     "src/seed-dev.ts",
     "src/seed-catalog.ts",
+    "src/seed-customer.ts",
+    "src/seed-performance.ts",
     "src/server-e2e.ts",
     "src/seed-e2e.ts"
   ]

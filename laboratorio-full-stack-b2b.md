@@ -348,6 +348,35 @@ app.get('/ready', async (_request, response) => {
 
 **Verifique.** Faça um login e um pedido no ambiente publicado. Em ambiente local, desligue o banco e confirme `/ready` com `503` e `/health` com `200`. Adicione middleware de identificação de requisições e logs; use o ID da requisição para localizar a falha. O Express não inclui esse logger automaticamente.
 
+### Registro do exercício — 02/12/2026
+
+Frontend e API foram publicados em projetos separados na Vercel, com PostgreSQL no Supabase. A rota `/ready` respondeu `200` após a configuração do certificado CA. Login, criação de pedido e persistência no banco remoto foram conferidos manualmente. As últimas validações locais reportadas passaram: 76 testes da API e 5 testes E2E.
+
+O experimento de consultas usou somente o banco local `b2b_performance`, com 100 clientes e 100.000 pedidos sintéticos gerados por `api/src/seed-performance.ts`. Os pedidos contêm apenas os cabeçalhos necessários à consulta de histórico, sem itens. Foram consideradas as segundas execuções de cada plano para reduzir a influência do primeiro acesso ao cache.
+
+```sql
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT id, total_cents, created_at
+FROM orders
+WHERE customer_id = 1
+ORDER BY created_at DESC, id DESC
+LIMIT 20;
+```
+
+| Medida | Sem índice composto | Com índice composto |
+| --- | --- | --- |
+| Plano | Seq Scan e Sort (top-N heapsort) | Index Scan |
+| Tempo de execução | 4,907 ms | 0,054 ms |
+| Buffers shared hit no nó Limit | 742 | 17 |
+| Pedidos encontrados pelo scan | 1.000 | 20 |
+| Linhas removidas pelo filtro | 99.000 | Não há filtro residual nesse plano |
+
+O índice `orders_customer_created_id_idx` usa `(customer_id, created_at DESC, id DESC)`. Nesse ensaio, a redução do tempo foi de aproximadamente 91 vezes; não representa uma garantia para outros dados, cargas ou ambientes. O índice ocupa espaço e tem custo de manutenção nas escritas. Sua criação foi registrada em `009_orders_customer_history.sql`, aplicada nos bancos locais da aplicação e no Supabase. O usuário confirmou o índice e seu registro em `schema_migrations` no banco remoto.
+
+No banco experimental, o índice foi criado manualmente para comparar os planos e a migration 009 não foi registrada. Não execute o migrador nesse banco sem reconciliar esse histórico. Os arquivos `.env.performance.local` e `.env.production.local` são configurações locais ignoradas pelo Git. Os seeds de catálogo e cliente são executados explicitamente; não fazem parte do deploy automático.
+
+As proteções implementadas incluem chave interna entre Next.js e Express e limite por origem de 30 tentativas em 15 minutos, compartilhado no PostgreSQL. A origem é obtida de `X-Forwarded-For` somente no ambiente Vercel e normalizada antes de gerar a chave do contador. Testes cobrem ausência/formato da origem, expiração, isolamento, concorrência e manutenção do limite após login bem-sucedido. Permanecem para revisão operacional a limpeza periódica dos contadores expirados e a verificação em produção com clientes de IPs distintos e headers falsificados; não confundir cobertura local com essa validação no ambiente publicado.
+
 ## Lição 8 — Organizar a API por módulos de negócio
 
 **Conceito.** Com os fluxos funcionando e cobertos por testes, separe responsabilidades para facilitar a expansão do ecommerce. Faça a refatoração em passos pequenos, preservando os contratos HTTP existentes.
