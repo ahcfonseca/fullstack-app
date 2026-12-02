@@ -1,9 +1,9 @@
 import type { RequestHandler } from 'express';
 import type { Pool } from 'pg';
-import { z } from 'zod';
 import { findCustomerOrderById } from './orders.repository.js';
-import { orderSchema } from './orders.schema.js';
-import { createOrder, IdempotencyConflict, StockUnavailable } from './orders.service.js';
+import { idempotencyKeySchema, orderIdSchema, orderSchema } from './orders.schema.js';
+import { createOrder } from './orders.service.js';
+import { IdempotencyConflict, StockUnavailable } from './orders.errors.js';
 
 export function createOrdersController(db: Pool) {
   const create: RequestHandler = async (request, response) => {
@@ -17,12 +17,7 @@ export function createOrdersController(db: Pool) {
       return;
     }
 
-    const parsedKey = z.string()
-      .min(1)
-      .max(128)
-      .regex(/^[A-Za-z0-9_-]+$/)
-      .optional()
-      .safeParse(request.get('Idempotency-Key'));
+    const parsedKey = idempotencyKeySchema.safeParse(request.get('Idempotency-Key'));
 
     if (!parsedKey.success) {
       response.status(400).json({ error: 'Invalid idempotency key.' });
@@ -60,11 +55,7 @@ export function createOrdersController(db: Pool) {
   };
 
   const getById: RequestHandler = async (request, response) => {
-    const parsed = z.coerce.number()
-      .int()
-      .min(1)
-      .max(2147483647)
-      .safeParse(request.params.id);
+    const parsed = orderIdSchema.safeParse(request.params.id);
 
     if (!parsed.success) {
       response.status(400).json({ error: 'Invalid order ID.' });

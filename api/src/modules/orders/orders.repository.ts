@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import type { PricedOrderItem } from './orders.types.js';
 
 type CustomerOrder = {
   id: number;
@@ -108,11 +109,7 @@ export async function insertOrder(
 export async function insertOrderItem(
   client: PoolClient,
   orderId: number,
-  item: {
-    productId: number;
-    quantity: number;
-    unitPriceCents: number;
-  },
+  item: PricedOrderItem,
 ): Promise<void> {
   await client.query(
     `INSERT INTO order_items

@@ -6,13 +6,13 @@
   "scripts": {
     "dev": "tsx watch --env-file=.env src/server.ts",
     "check": "tsc -p tsconfig.check.json",
-    "test": "tsx --env-file=.env.test --test src/app.test.ts",
+    "test": "tsx --env-file=.env.test --test src/test/index.test.ts",
     "seed:dev": "tsx --env-file=.env src/seed-dev.ts",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "start:e2e": "tsx --env-file=.env.e2e src/server-e2e.ts",
     "seed:e2e": "tsx --env-file=.env.e2e src/seed-e2e.ts",
-    "test:ci": "tsx --test src/app.test.ts",
+    "test:ci": "tsx --test src/test/index.test.ts",
     "migrate": "tsx src/migrate.ts"
   },
   "engines": {

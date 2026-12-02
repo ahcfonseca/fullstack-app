@@ -1,11 +1,8 @@
 import type { RequestHandler } from 'express';
 import { isIP } from 'node:net';
 import type { Pool } from 'pg';
-import { consumeLoginAttempt } from './login-attempts.js';
-import { consumeLoginOriginAttempt } from './login-origin-attempts.js';
-import { resetLoginAttempts } from './auth.repository.js';
 import { loginSchema } from './auth.schema.js';
-import { authenticateAccount, issueSession, revokeSession } from './auth.service.js';
+import { revokeSession, signIn } from './auth.service.js';
 
 type AuthControllerOptions = {
   requireLoginOrigin: boolean;
@@ -34,41 +31,26 @@ export function createAuthController(db: Pool, options: AuthControllerOptions) {
       return;
     }
 
-    const { email, password } = parsed.data;
+    const result = await signIn(
+      db,
+      parsed.data,
+      options.requireLoginOrigin ? loginOrigin : undefined,
+    );
 
-    if (options.requireLoginOrigin && loginOrigin) {
-      const originAttempt = await consumeLoginOriginAttempt(db, loginOrigin);
-
-      if (!originAttempt.allowed) {
-        response.set('Retry-After', String(originAttempt.retryAfter));
-        response.status(429).json({
-          error: 'Too many login attempts. Please try again later.',
-        });
-        return;
-      }
-    }
-
-    const attempt = await consumeLoginAttempt(db, email);
-
-    if (!attempt.allowed) {
-      response.set('Retry-After', String(attempt.retryAfter));
+    if (result.status === 'rate-limited') {
+      response.set('Retry-After', String(result.retryAfter));
       response.status(429).json({
         error: 'Too many login attempts. Please try again later.',
       });
       return;
     }
 
-    const user = await authenticateAccount(db, email, password);
-
-    if (!user) {
+    if (result.status === 'invalid-credentials') {
       response.status(401).json({ error: 'Invalid email or password.' });
       return;
     }
 
-    await resetLoginAttempts(db, attempt.accountKey, attempt.expiresAt);
-
-    const token = await issueSession(db, user.id);
-    response.json({ token });
+    response.json({ token: result.token });
   };
 
   const logout: RequestHandler = async (request, response) => {

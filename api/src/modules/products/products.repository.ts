@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import type { CreateProductInput, Product } from './products.types.js';
 
 type ListProductsInput = {
   limit: number;
@@ -6,21 +7,11 @@ type ListProductsInput = {
   query: string;
 };
 
-export type CreateProductInput = {
-  sku: string;
-  name: string;
-  priceCents: number;
-  stock: number;
-  description: string;
-  category: 'phones' | 'audio' | 'wearables' | 'other';
-  imageUrl: string | null;
-};
-
 export async function listProducts(
   db: Pool,
   input: ListProductsInput,
 ) {
-  const result = await db.query(
+  const result = await db.query<Product>(
     `SELECT id, sku, name, description, category,
        price_cents AS "priceCents",
        image_url AS "imageUrl", stock
@@ -35,7 +26,7 @@ export async function listProducts(
 }
 
 export async function createProduct(db: Pool, input: CreateProductInput) {
-  const result = await db.query(
+  const result = await db.query<Product>(
     `INSERT INTO products
        (sku, name, price_cents, stock, description, category, image_url)
      VALUES ($1, $2, $3, $4, $5, $6, $7)

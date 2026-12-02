@@ -1,5 +1,59 @@
 import { z } from 'zod';
 
+export const productIdSchema = z.coerce.number().int().min(1).max(2147483647);
+
+export const productIdentitySchema = z.object({
+  sku: z.string().trim().min(1),
+  name: z.string().trim().min(1),
+});
+
+export const productInventorySchema = z.object({
+  priceCents: z.number().int().min(1).max(2147483647),
+  stock: z.number().int().min(0).max(2147483647),
+});
+
+export function parseProductListQuery(query: {
+  limit?: unknown;
+  offset?: unknown;
+  q?: unknown;
+}) {
+  const limitText = query.limit ?? '20';
+  const offsetText = query.offset ?? '0';
+  const limit = Number(limitText);
+  const offset = Number(offsetText);
+  const q = query.q ?? '';
+
+  if (typeof q !== 'string') {
+    return { success: false, error: 'q must be a single string.' } as const;
+  }
+
+  if (typeof limitText !== 'string' || typeof offsetText !== 'string') {
+    return {
+      success: false,
+      error: 'limit and offset must each be a single string.',
+    } as const;
+  }
+
+  if (!/^\d+$/.test(limitText) || !/^\d+$/.test(offsetText)) {
+    return {
+      success: false,
+      error: 'limit and offset must contain only digits.',
+    } as const;
+  }
+
+  if (
+    !Number.isSafeInteger(limit) || limit < 1 || limit > 50 ||
+    !Number.isSafeInteger(offset) || offset < 0
+  ) {
+    return {
+      success: false,
+      error: 'limit must be an integer between 1 and 50, and offset must be a non-negative safe integer.',
+    } as const;
+  }
+
+  return { success: true, data: { limit, offset, query: q } } as const;
+}
+
 export const stockAdjustmentSchema = z.object({
   adjustment: z.number()
     .int()

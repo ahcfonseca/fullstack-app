@@ -74,3 +74,63 @@ export async function resetLoginAttempts(
     [accountKey, expiresAt],
   );
 }
+
+export async function recordAccountLoginAttempt(db: Pool, accountKey: string) {
+    const result = await db.query<{
+        attempt_count: number;
+        expires_at: string;
+        retry_after: number;
+    }>(
+        `INSERT INTO login_attempts
+       (account_key, attempt_count, expires_at)
+     VALUES ($1, 1, CURRENT_TIMESTAMP + INTERVAL '15 minutes')
+     ON CONFLICT (account_key) DO UPDATE
+     SET attempt_count = CASE
+           WHEN login_attempts.expires_at <= CURRENT_TIMESTAMP THEN 1
+           ELSE LEAST(login_attempts.attempt_count + 1, 6)
+         END,
+         expires_at = CASE
+           WHEN login_attempts.expires_at <= CURRENT_TIMESTAMP
+             THEN CURRENT_TIMESTAMP + INTERVAL '15 minutes'
+           ELSE login_attempts.expires_at
+         END
+     RETURNING attempt_count, expires_at::text AS expires_at,
+       GREATEST(
+         1,
+         CEIL(EXTRACT(EPOCH FROM (expires_at - CURRENT_TIMESTAMP)))
+       )::integer AS retry_after`,
+        [accountKey],
+    );
+
+    return result.rows[0];
+}
+
+export async function recordOriginLoginAttempt(db: Pool, originKey: string) {
+    const result = await db.query<{
+        attempt_count: number;
+        retry_after: number;
+    }>(
+        `INSERT INTO login_origin_attempts
+            (origin_key, attempt_count, expires_at)
+         VALUES ($1, 1, CURRENT_TIMESTAMP + INTERVAL '15 minutes')
+         ON CONFLICT (origin_key) DO UPDATE
+         SET attempt_count = CASE
+               WHEN login_origin_attempts.expires_at <= CURRENT_TIMESTAMP
+                 THEN 1
+               ELSE LEAST(login_origin_attempts.attempt_count + 1, 31)
+             END,
+             expires_at = CASE
+               WHEN login_origin_attempts.expires_at <= CURRENT_TIMESTAMP
+                 THEN CURRENT_TIMESTAMP + INTERVAL '15 minutes'
+               ELSE login_origin_attempts.expires_at
+             END
+         RETURNING attempt_count,
+           GREATEST(
+             1,
+             CEIL(EXTRACT(EPOCH FROM (expires_at - CURRENT_TIMESTAMP)))
+           )::integer AS retry_after`,
+        [originKey],
+    );
+
+    return result.rows[0];
+}

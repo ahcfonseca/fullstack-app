@@ -1,7 +1,7 @@
 import express from 'express';
 import { readFileSync } from 'node:fs';
 import { buildApp } from './src/app.js';
-import { loadConfig } from './src/config.js';
+import { loadConfig } from './src/config/env.js';
 
 const config = loadConfig();
 const databaseUrl = new URL(config.DATABASE_URL);

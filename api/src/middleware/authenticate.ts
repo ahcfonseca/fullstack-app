@@ -1,7 +1,6 @@
-import { createHash } from 'node:crypto';
 import type { RequestHandler } from 'express';
 import type { Pool } from 'pg';
-import { findUserByActiveSession } from '../modules/auth/auth.repository.js';
+import { findSessionUser } from '../modules/auth/auth.service.js';
 
 export function authenticate(db: Pool): RequestHandler {
     return async (request, response, next) => {
@@ -15,11 +14,7 @@ export function authenticate(db: Pool): RequestHandler {
             return;
         }
 
-        const tokenHash = createHash('sha256')
-            .update(match[1])
-            .digest('hex');
-
-        const user = await findUserByActiveSession(db, tokenHash);
+        const user = await findSessionUser(db, match[1]);
 
         if (!user) {
             response.status(401).json({

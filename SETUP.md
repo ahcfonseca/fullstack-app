@@ -41,8 +41,41 @@ cd api
 npm.cmd run check
 ```
 
-O script `npm.cmd test` será usado a partir da lição 1, quando `src/app.test.ts`
-for criado. Os TODOs e as demais lições permanecem para o exercício.
+Na pasta `api`, execute `npm.cmd test` para rodar a suíte completa. O ponto de
+entrada é `src/test/index.test.ts`, que carrega os testes dos módulos, de
+configuração, migrations e infraestrutura HTTP. Os grupos executam em sequência
+e cada um prepara novamente os dados de `b2b_test` com `src/test/setup.ts`.
+O helper de login está em `src/test/helpers.ts`. Os testes E2E continuam em
+`web/tests/e2e` e são executados na pasta `web` com `npm.cmd run test:e2e`.
 
 `api/.env` contém apenas a conexão local e é ignorado pelo Git.
 Use `api/.env.example` como modelo caso precise recriá-lo.
+
+## Organização da API após as extrações
+
+```text
+api/src/
+  app.ts                 # Composição dos middlewares e módulos
+  server.ts              # Inicialização e encerramento do servidor local
+  config/env.ts          # Validação das variáveis de ambiente
+  database/              # Pool de conexões, executor de migrations e testes
+  middleware/            # Sessão, chave interna, headers, logs e erros
+  modules/
+    auth/                # Login, logout, sessões, senhas e limitadores
+    health/              # Health e readiness
+    orders/              # Pedidos, transações e idempotência
+    payments/            # Processamento e simulador de pagamentos
+    products/            # Catálogo, cadastro e ajuste de estoque
+    users/               # Perfil do usuário autenticado
+  test/                  # Entrada da suíte, fixtures e helpers compartilhados
+```
+
+Os módulos usam routers, controllers, services, repositories e schemas conforme
+a responsabilidade concreta. Consultas simples não exigem um service adicional.
+As operações transacionais de pedidos e pagamentos recebem o mesmo `PoolClient`
+do início ao fim; o service mantém `BEGIN`, `COMMIT`, `ROLLBACK` e a liberação da
+conexão. Os controllers traduzem resultados e erros para o contrato HTTP.
+
+A entrada da Vercel permanece em `api/server.ts`. Os comandos de migrations e
+seeds continuam na raiz de `api/src`; a extração não altera seus comandos nem
+executa alterações no banco automaticamente.

@@ -1,5 +1,5 @@
 import { Pool } from 'pg';
-import { loadMigrations, runMigrations } from './migrations.js';
+import { loadMigrations, runMigrations } from './database/migrations.js';
 
 const databaseUrl = process.env.DATABASE_URL;
 

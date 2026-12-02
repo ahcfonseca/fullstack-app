@@ -1,0 +1,347 @@
+import assert from 'node:assert/strict';
+import test, { before, describe } from 'node:test';
+import { Pool } from 'pg';
+import request from 'supertest';
+import { buildApp } from '../../app.js';
+import { resetTestDatabase } from '../../test/setup.js';
+import { login } from '../../test/helpers.js';
+
+describe('Orders', { concurrency: false }, () => {
+  before(resetTestDatabase);
+
+  test('creates an order and reduces stock', async (t) => {
+      const databaseUrl = process.env.DATABASE_URL!;
+      const { app, close } = buildApp(databaseUrl);
+      const db = new Pool({ connectionString: databaseUrl });
+
+      const token = await login(app);
+
+      t.after(close);
+
+      const adminToken = await login(app, 'admin@example.com');
+      t.after(() => db.end());
+
+      const productResponse = await request(app)
+          .post('/products').set('Authorization', `Bearer ${adminToken}`)
+          .send({
+              sku: 'ORDER-TEST-001',
+              name: 'Order test product',
+              priceCents: 2500,
+              stock: 3,
+          });
+
+      assert.equal(productResponse.status, 201);
+      const productId = productResponse.body.id;
+
+      const response = await request(app)
+          .post('/orders')
+          .set('Authorization', `Bearer ${token}`)
+          .send({
+              items: [{ productId, quantity: 2 }],
+          });
+
+      assert.equal(response.status, 201);
+      assert.ok(Number.isInteger(response.body.id));
+      assert.equal(response.body.totalCents, 5000);
+
+      const result = await db.query(
+          'SELECT stock FROM products WHERE id = $1',
+          [productId],
+      );
+
+      assert.equal(result.rows[0].stock, 1);
+  });
+
+  test('allows only one order for the last unit', async (t) => {
+      const databaseUrl = process.env.DATABASE_URL!;
+      const { app, close } = buildApp(databaseUrl);
+      const db = new Pool({ connectionString: databaseUrl });
+
+      t.after(close);
+
+      const adminToken = await login(app, 'admin@example.com');
+      t.after(() => db.end());
+
+      const token = await login(app);
+
+      const productResponse = await request(app)
+          .post('/products').set('Authorization', `Bearer ${adminToken}`)
+          .send({
+              sku: 'CONCURRENT-001',
+              name: 'Last unit product',
+              priceCents: 2500,
+              stock: 1,
+          });
+
+      assert.equal(productResponse.status, 201);
+      const productId = productResponse.body.id;
+
+      const payload = {
+          items: [{ productId, quantity: 1 }],
+      };
+
+      const responses = await Promise.all([
+          request(app).post('/orders')
+              .set('Authorization', `Bearer ${token}`).send(payload),
+          request(app).post('/orders')
+              .set('Authorization', `Bearer ${token}`).send(payload),
+      ]);
+
+      assert.deepEqual(
+          responses.map((response) => response.status).sort(),
+          [201, 409],
+      );
+
+      const stockResult = await db.query(
+          'SELECT stock FROM products WHERE id = $1',
+          [productId],
+      );
+
+      assert.equal(stockResult.rows[0].stock, 0);
+
+      const orderResult = await db.query(
+          `SELECT order_id
+       FROM order_items
+       WHERE product_id = $1`,
+          [productId],
+      );
+
+      assert.equal(orderResult.rows.length, 1);
+  });
+
+  test('rolls back the order when an item is unavailable', async (t) => {
+      const databaseUrl = process.env.DATABASE_URL!;
+      const { app, close } = buildApp(databaseUrl);
+      const db = new Pool({ connectionString: databaseUrl });
+
+      t.after(close);
+
+      const adminToken = await login(app, 'admin@example.com');
+      t.after(() => db.end());
+
+      const token = await login(app);
+
+      const available = await request(app).post('/products').set('Authorization', `Bearer ${adminToken}`).send({
+          sku: 'ROLLBACK-001',
+          name: 'Available product',
+          priceCents: 1000,
+          stock: 3,
+      });
+
+      const unavailable = await request(app).post('/products').set('Authorization', `Bearer ${adminToken}`).send({
+          sku: 'ROLLBACK-002',
+          name: 'Unavailable product',
+          priceCents: 2000,
+          stock: 0,
+      });
+
+      assert.equal(available.status, 201);
+      assert.equal(unavailable.status, 201);
+
+      const availableId = available.body.id;
+      const unavailableId = unavailable.body.id;
+
+      const response = await request(app).post('/orders')
+          .set('Authorization', `Bearer ${token}`).send({
+              items: [
+                  { productId: availableId, quantity: 1 },
+                  { productId: unavailableId, quantity: 1 },
+              ],
+          });
+
+      assert.equal(response.status, 409);
+
+      const stockResult = await db.query(
+          'SELECT stock FROM products WHERE id = $1',
+          [availableId],
+      );
+
+      assert.equal(stockResult.rows[0].stock, 3);
+
+      const itemsResult = await db.query(
+          `SELECT order_id FROM order_items
+       WHERE product_id IN ($1, $2)`,
+          [availableId, unavailableId],
+      );
+
+      assert.equal(itemsResult.rows.length, 0);
+  });
+
+  test('rejects duplicate product IDs in an order', async (t) => {
+      const { app, close } = buildApp(process.env.DATABASE_URL!);
+      t.after(close);
+
+      const token = await login(app);
+
+      const response = await request(app)
+          .post('/orders')
+          .set('Authorization', `Bearer ${token}`)
+          .send({
+              items: [
+                  { productId: 1, quantity: 1 },
+                  { productId: 1, quantity: 2 },
+              ],
+          });
+
+      assert.equal(response.status, 400);
+      assert.equal(response.body.error, 'Invalid order data.');
+  });
+
+  test('rejects an order without authentication', async (t) => {
+      const { app, close } = buildApp(process.env.DATABASE_URL!);
+      t.after(close);
+
+      const response = await request(app)
+          .post('/orders')
+          .send({
+              items: [{ productId: 1, quantity: 1 }],
+          });
+
+      assert.equal(response.status, 401);
+      assert.deepEqual(response.body, {
+          error: 'Authentication required.',
+      });
+  });
+
+  test('allows a customer to read their own order', async (t) => {
+      const { app, close } = buildApp(process.env.DATABASE_URL!);
+      t.after(close);
+
+      const token = await login(app);
+
+      const created = await request(app)
+          .post('/orders')
+          .set('Authorization', `Bearer ${token}`)
+          .send({
+              items: [{ productId: 1, quantity: 1 }],
+          });
+
+      assert.equal(created.status, 201);
+
+      const response = await request(app)
+          .get(`/orders/${created.body.id}`)
+          .set('Authorization', `Bearer ${token}`);
+
+      assert.equal(response.status, 200);
+      assert.equal(response.body.id, created.body.id);
+      assert.equal(response.body.totalCents, created.body.totalCents);
+  });
+
+  test('prevents a customer from reading another customer’s order', async (t) => {
+      const { app, close } = buildApp(process.env.DATABASE_URL!);
+      t.after(close);
+
+      const ownerToken = await login(app);
+      const otherToken = await login(app, 'other@example.com');
+
+      const created = await request(app)
+          .post('/orders')
+          .set('Authorization', `Bearer ${ownerToken}`)
+          .send({
+              items: [{ productId: 1, quantity: 1 }],
+          });
+
+      assert.equal(created.status, 201);
+
+      const response = await request(app)
+          .get(`/orders/${created.body.id}`)
+          .set('Authorization', `Bearer ${otherToken}`);
+
+      assert.equal(response.status, 404);
+      assert.deepEqual(response.body, {
+          error: 'Order not found.',
+      });
+  });
+
+  test('creates only one order for concurrent requests with the same key', async (t) => {
+      const databaseUrl = process.env.DATABASE_URL!;
+      const { app, close } = buildApp(databaseUrl);
+      const db = new Pool({ connectionString: databaseUrl });
+
+      t.after(close);
+      t.after(() => db.end());
+
+      const adminToken = await login(app, 'admin@example.com');
+      const customerToken = await login(app);
+
+      const product = await request(app)
+          .post('/products')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({
+              sku: 'IDEMPOTENCY-001',
+              name: 'Idempotency test product',
+              priceCents: 2500,
+              stock: 3,
+          });
+
+      assert.equal(product.status, 201);
+
+      const payload = {
+          items: [{ productId: product.body.id, quantity: 1 }],
+      };
+
+      const key = 'e4a011b5-4d7e-4f31-8ea5-1791caf54087';
+
+      const responses = await Promise.all([
+          request(app)
+              .post('/orders')
+              .set('Authorization', `Bearer ${customerToken}`)
+              .set('Idempotency-Key', key)
+              .send(payload),
+
+          request(app)
+              .post('/orders')
+              .set('Authorization', `Bearer ${customerToken}`)
+              .set('Idempotency-Key', key)
+              .send(payload),
+      ]);
+
+      assert.equal(responses[0].status, 201);
+      assert.equal(responses[1].status, 201);
+      assert.deepEqual(responses[0].body, responses[1].body);
+
+      const result = await db.query(
+          'SELECT stock FROM products WHERE id = $1',
+          [product.body.id],
+      );
+
+      assert.equal(result.rows[0].stock, 2);
+  });
+
+  test('creates an order with pending payment', async (t) => {
+      const databaseUrl = process.env.DATABASE_URL!;
+      const { app, close } = buildApp(databaseUrl);
+      const db = new Pool({ connectionString: databaseUrl });
+
+      t.after(close);
+      t.after(() => db.end());
+
+      const token = await login(app);
+
+      const productResult = await db.query<{ id: number }>(
+          `INSERT INTO products (sku, name, price_cents, stock)
+           VALUES ($1, $2, $3, $4)
+           RETURNING id`,
+          ['PAYMENT-PENDING-001', 'Payment test product', 2500, 1],
+      );
+
+      const response = await request(app)
+          .post('/orders')
+          .set('Authorization', `Bearer ${token}`)
+          .send({
+              items: [{
+                  productId: productResult.rows[0].id,
+                  quantity: 1,
+              }],
+          });
+
+      assert.equal(response.status, 201);
+
+      const result = await db.query<{ payment_status: string }>(
+          'SELECT payment_status FROM orders WHERE id = $1',
+          [response.body.id],
+      );
+
+      assert.equal(result.rows[0].payment_status, 'pending');
+  });
+});

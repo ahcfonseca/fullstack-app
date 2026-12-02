@@ -1,5 +1,13 @@
 import { z } from 'zod';
 
+export const orderIdSchema = z.coerce.number().int().min(1).max(2147483647);
+
+export const idempotencyKeySchema = z.string()
+  .min(1)
+  .max(128)
+  .regex(/^[A-Za-z0-9_-]+$/)
+  .optional();
+
 export const orderSchema = z.object({
   items: z.array(
     z.object({

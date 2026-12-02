@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { OrderItem } from './orders.service.js';
+import type { OrderItem } from './orders.types.js';
 
 export function hashOrderItems(items: OrderItem[]): string {
     const normalizedItems = items

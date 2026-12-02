@@ -1,5 +1,7 @@
 import type { Pool } from 'pg';
 import { hashOrderItems } from './order-fingerprint.js';
+import type { OrderItem, PricedOrderItem } from './orders.types.js';
+import { IdempotencyConflict, StockUnavailable } from './orders.errors.js';
 import {
     claimIdempotencyKey,
     deductProductStock,
@@ -8,15 +10,6 @@ import {
     insertOrderItem,
     linkIdempotencyKeyToOrder,
 } from './orders.repository.js';
-
-export type OrderItem = {
-    productId: number;
-    quantity: number;
-};
-
-export class StockUnavailable extends Error { }
-
-export class IdempotencyConflict extends Error { }
 
 export async function createOrder(
     db: Pool,
@@ -72,11 +65,7 @@ export async function createOrder(
             (a, b) => a.productId - b.productId,
         );
 
-        const orderItems: {
-            productId: number;
-            quantity: number;
-            unitPriceCents: number;
-        }[] = [];
+        const orderItems: PricedOrderItem[] = [];
 
         let totalCents = 0;
 

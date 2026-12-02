@@ -1,85 +1,46 @@
 import type { RequestHandler } from 'express';
 import type { Pool } from 'pg';
-import { z } from 'zod';
 import { listProducts } from './products.repository.js';
-import { productDetailsSchema, stockAdjustmentSchema } from './products.schema.js';
+import {
+  parseProductListQuery,
+  productDetailsSchema,
+  productIdSchema,
+  productIdentitySchema,
+  productInventorySchema,
+  stockAdjustmentSchema,
+} from './products.schema.js';
 import {
   adjustProductStock,
   createProduct,
-  DuplicateProductSku,
-  StockAdjustmentRejected,
 } from './products.service.js';
+import { DuplicateProductSku, StockAdjustmentRejected } from './products.errors.js';
 
 export function createProductsController(db: Pool) {
   const list: RequestHandler = async (request, response) => {
-    const limitText = request.query.limit ?? '20';
-    const offsetText = request.query.offset ?? '0';
+    const parsed = parseProductListQuery(request.query);
 
-    const limit = Number(limitText);
-    const offset = Number(offsetText);
-    const q = request.query.q ?? '';
-
-    if (typeof q !== 'string') {
-      response.status(400).json({
-        error: 'q must be a single string.',
-      });
+    if (!parsed.success) {
+      response.status(400).json({ error: parsed.error });
       return;
     }
 
-    if (typeof limitText !== 'string' || typeof offsetText !== 'string') {
-      response.status(400).json({
-        error: 'limit and offset must each be a single string.',
-      });
-      return;
-    }
-
-    if (!/^\d+$/.test(limitText) || !/^\d+$/.test(offsetText)) {
-      response.status(400).json({
-        error: 'limit and offset must contain only digits.',
-      });
-      return;
-    }
-
-    if (
-      !Number.isSafeInteger(limit) ||
-      limit < 1 ||
-      limit > 50 ||
-      !Number.isSafeInteger(offset) ||
-      offset < 0
-    ) {
-      response.status(400).json({
-        error: 'limit must be an integer between 1 and 50, and offset must be a non-negative safe integer.',
-      });
-      return;
-    }
-
-    const items = await listProducts(db, { limit, offset, query: q });
+    const items = await listProducts(db, parsed.data);
     response.json({ items });
   };
 
   const create: RequestHandler = async (request, response) => {
-    const { sku, name, priceCents, stock } = request.body ?? {};
+    const identity = productIdentitySchema.safeParse(request.body);
 
-    if (
-      typeof sku !== 'string' ||
-      sku.trim().length === 0 ||
-      typeof name !== 'string' ||
-      name.trim().length === 0
-    ) {
+    if (!identity.success) {
       response.status(400).json({
         error: 'sku and name must be non-empty strings.',
       });
       return;
     }
 
-    if (
-      !Number.isInteger(priceCents) ||
-      priceCents <= 0 ||
-      priceCents > 2147483647 ||
-      !Number.isInteger(stock) ||
-      stock < 0 ||
-      stock > 2147483647
-    ) {
+    const inventory = productInventorySchema.safeParse(request.body);
+
+    if (!inventory.success) {
       response.status(400).json({
         error: 'priceCents must be a positive integer and stock a non-negative integer, both at most 2147483647.',
       });
@@ -97,6 +58,8 @@ export function createProductsController(db: Pool) {
     }
 
     const { description, category, imageUrl } = parsedDetails.data;
+    const { sku, name } = identity.data;
+    const { priceCents, stock } = inventory.data;
 
     try {
       const product = await createProduct(db, {
@@ -123,11 +86,7 @@ export function createProductsController(db: Pool) {
   };
 
   const adjustStock: RequestHandler = async (request, response) => {
-    const parsedId = z.coerce.number()
-      .int()
-      .min(1)
-      .max(2147483647)
-      .safeParse(request.params.id);
+    const parsedId = productIdSchema.safeParse(request.params.id);
 
     const parsedBody = stockAdjustmentSchema.safeParse(request.body);
 

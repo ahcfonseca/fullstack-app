@@ -8,6 +8,7 @@
     "node_modules",
     "dist",
     "src/**/*.test.ts",
+    "src/test/**",
     "src/seed-dev.ts",
     "src/seed-catalog.ts",
     "src/seed-customer.ts",
