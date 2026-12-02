@@ -8,6 +8,7 @@ import { authenticate, requireAdmin } from './middleware/authenticate.js';
 import { errorHandler } from './error-handler.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { createProductsRouter } from './modules/products/products.routes.js';
+import { createUsersRouter } from './modules/users/users.routes.js';
 import { createOrder, IdempotencyConflict, StockUnavailable } from './orders.js';
 import { paymentEventSchema } from './payment.schema.js';
 import {
@@ -257,29 +258,7 @@ export function buildApp(
     response.json(order);
   });
 
-  app.get('/me', authenticate(db), async (_request, response) => {
-    const result = await db.query<{
-      id: number;
-      email: string;
-      role: 'customer' | 'admin';
-    }>(
-      `SELECT id, email, role
-     FROM users
-     WHERE id = $1`,
-      [response.locals.user.id],
-    );
-
-    const user = result.rows[0];
-
-    if (!user) {
-      response.status(401).json({
-        error: 'Invalid or expired session.',
-      });
-      return;
-    }
-
-    response.json(user);
-  });
+  app.use(createUsersRouter(db));
 
   if (process.env.NODE_ENV !== 'production') {
     app.post(
