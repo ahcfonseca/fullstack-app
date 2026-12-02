@@ -5,6 +5,27 @@ type LoginAccount = {
   password_hash: string;
 };
 
+type SessionUser = {
+  id: number;
+  role: 'customer' | 'admin';
+};
+
+export async function findUserByActiveSession(
+  db: Pool,
+  tokenHash: string,
+): Promise<SessionUser | undefined> {
+  const result = await db.query<SessionUser>(
+    `SELECT users.id, users.role
+     FROM sessions
+     JOIN users ON users.id = sessions.user_id
+     WHERE sessions.token_hash = $1
+       AND sessions.expires_at > CURRENT_TIMESTAMP`,
+    [tokenHash],
+  );
+
+  return result.rows[0];
+}
+
 export async function findLoginAccountByEmail(
   db: Pool,
   email: string,

@@ -7,7 +7,7 @@ import { Pool } from 'pg';
 import request from 'supertest';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
-import { consumeLoginOriginAttempt } from './login-origin-attempts.js';
+import { consumeLoginOriginAttempt } from './modules/auth/login-origin-attempts.js';
 import { processPaymentEvent } from './payments.js';
 import { runMigrations } from './migrations.js';
 

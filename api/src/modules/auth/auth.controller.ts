@@ -1,8 +1,8 @@
 import type { RequestHandler } from 'express';
 import { isIP } from 'node:net';
 import type { Pool } from 'pg';
-import { consumeLoginAttempt } from '../../login-attempts.js';
-import { consumeLoginOriginAttempt } from '../../login-origin-attempts.js';
+import { consumeLoginAttempt } from './login-attempts.js';
+import { consumeLoginOriginAttempt } from './login-origin-attempts.js';
 import { resetLoginAttempts } from './auth.repository.js';
 import { loginSchema } from './auth.schema.js';
 import { authenticateAccount, issueSession, revokeSession } from './auth.service.js';

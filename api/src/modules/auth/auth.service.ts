@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { Pool } from 'pg';
-import { verifyPassword } from '../../password.js';
+import { verifyPassword } from './password.js';
 import {
   createSession,
   deleteSessionByTokenHash,

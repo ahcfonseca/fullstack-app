@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { Pool } from 'pg';
-import { authenticate } from '../../auth.js';
+import { authenticate } from '../../middleware/authenticate.js';
 import { createAuthController } from './auth.controller.js';
 
 type AuthRouterOptions = {

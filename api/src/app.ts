@@ -4,7 +4,7 @@ import helmet from 'helmet';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Pool } from 'pg';
 import { z } from 'zod';
-import { authenticate, requireAdmin } from './auth.js';
+import { authenticate, requireAdmin } from './middleware/authenticate.js';
 import { errorHandler } from './error-handler.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { createProductsRouter } from './modules/products/products.routes.js';

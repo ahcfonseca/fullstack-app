@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { Pool } from 'pg';
-import { authenticate, requireAdmin } from '../../auth.js';
+import { authenticate, requireAdmin } from '../../middleware/authenticate.js';
 import { createProductsController } from './products.controller.js';
 
 export function createProductsRouter(db: Pool) {
