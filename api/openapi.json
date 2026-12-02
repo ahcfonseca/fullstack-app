@@ -1,0 +1,1490 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Techstore API",
+    "version": "1.0.0",
+    "description": "HTTP contract for the Techstore study application. Internal API authentication is required when API_INTERNAL_KEY is configured and is mandatory in production. User authentication is documented separately for protected operations."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:3001",
+      "description": "Local development"
+    }
+  ],
+  "security": [
+    {
+      "internalApiKey": []
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "getHealth",
+        "summary": "Check whether the API process responds",
+        "tags": [
+          "Health"
+        ],
+        "responses": {
+          "200": {
+            "description": "The API process is responding. This does not check database availability.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "const": "ok"
+                    }
+                  }
+                },
+                "example": {
+                  "status": "ok"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/InternalApiUnauthorized"
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "operationId": "getReadiness",
+        "summary": "Check database connectivity",
+        "tags": [
+          "Health"
+        ],
+        "responses": {
+          "200": {
+            "description": "The API can execute a database query.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "const": "ready"
+                    }
+                  }
+                },
+                "example": {
+                  "status": "ready"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/InternalApiUnauthorized"
+          },
+          "503": {
+            "description": "The database readiness check failed.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "const": "not_ready"
+                    }
+                  }
+                },
+                "example": {
+                  "status": "not_ready"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/products": {
+      "get": {
+        "operationId": "listProducts",
+        "summary": "List and search products",
+        "description": "Returns products ordered by ascending ID. Query parameters must each be provided as a single value. Pagination values must contain only decimal digits. No user session is required; the global internal API key requirement still applies.",
+        "tags": [
+          "Products"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Maximum number of products to return.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Number of matching products to skip.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Case-insensitive product name search. Leading and trailing whitespace is trimmed. PostgreSQL ILIKE wildcards % and _ are supported.",
+            "schema": {
+              "type": "string",
+              "default": ""
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching products, or an empty items array when none match.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductsResponse"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": 1,
+                      "sku": "STUDIO-ONE",
+                      "name": "Studio One",
+                      "description": "Wireless, without limits.",
+                      "category": "audio",
+                      "priceCents": 24900,
+                      "imageUrl": "/images/Studio%20One%20product%20image.png",
+                      "stock": 10
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query parameters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "limit must be an integer between 1 and 50, and offset must be a non-negative safe integer."
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/InternalApiUnauthorized"
+          },
+          "500": {
+            "description": "An unexpected server or database error occurred.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Internal server error."
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createProduct",
+        "summary": "Create a product",
+        "description": "Requires an authenticated administrator. Existing products with the same SKU are not overwritten.",
+        "tags": [
+          "Products"
+        ],
+        "security": [
+          {
+            "internalApiKey": [],
+            "userSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProductInput"
+              },
+              "example": {
+                "sku": "STUDIO-ONE",
+                "name": "Studio One",
+                "priceCents": 24900,
+                "stock": 10,
+                "description": "Wireless, without limits.",
+                "category": "audio",
+                "imageUrl": "/images/Studio%20One%20product%20image.png"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The product was created.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON, empty SKU/name, invalid price/stock, or invalid storefront details. Storefront validation errors may also include an issues array.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "identity": {
+                    "value": {
+                      "error": "sku and name must be non-empty strings."
+                    }
+                  },
+                  "inventory": {
+                    "value": {
+                      "error": "priceCents must be a positive integer and stock a non-negative integer, both at most 2147483647."
+                    }
+                  },
+                  "details": {
+                    "value": {
+                      "error": "Invalid product details."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/AdminForbidden"
+          },
+          "409": {
+            "description": "The SKU is already used by another product.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "A product with this SKU already exists."
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/RequestBodyTooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/products/{id}/stock": {
+      "patch": {
+        "operationId": "adjustProductStock",
+        "summary": "Adjust product stock",
+        "description": "Requires an authenticated administrator. Applies the signed adjustment atomically. A missing product or a resulting stock outside the allowed range both return 409.",
+        "tags": [
+          "Products"
+        ],
+        "security": [
+          {
+            "internalApiKey": [],
+            "userSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Product identifier.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StockAdjustmentInput"
+              },
+              "example": {
+                "adjustment": -2
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The stock was adjusted.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockAdjustmentResponse"
+                },
+                "example": {
+                  "id": 1,
+                  "stock": 8
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON, product identifier, or stock adjustment.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Invalid product ID or stock adjustment."
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/AdminForbidden"
+          },
+          "409": {
+            "description": "The product does not exist or the adjusted stock would be outside 0..2147483647.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Product not found or stock adjustment exceeds allowed limits."
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/RequestBodyTooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/login": {
+      "post": {
+        "operationId": "login",
+        "summary": "Create a user session",
+        "tags": [
+          "Authentication"
+        ],
+        "description": "Requires the configured internal API key, but no existing user session. Validated login attempts are limited by account and, when internal protection is enabled, by trusted origin. Accounts allow five failed attempts per 15-minute window; a successful login resets the matching account window. Origins allow 30 attempts per 15-minute window, including successful logins, and are not reset on success. Unknown accounts and incorrect passwords return the same error.",
+        "security": [
+          {
+            "internalApiKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Login-Origin",
+            "in": "header",
+            "required": true,
+            "description": "Single IPv4 or IPv6 address obtained by the trusted Next.js server. Required when internal API protection is enabled; it may be omitted only in unprotected local development. Do not populate it from browser form data or untrusted forwarded headers.",
+            "schema": {
+              "type": "string",
+              "anyOf": [
+                {
+                  "format": "ipv4"
+                },
+                {
+                  "format": "ipv6"
+                }
+              ]
+            },
+            "example": "192.0.2.10"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A session was created.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON, login credentials format, or missing/invalid trusted login origin.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "credentials": {
+                    "value": {
+                      "error": "Invalid login data."
+                    }
+                  },
+                  "missingOrigin": {
+                    "value": {
+                      "error": "Login origin is required."
+                    }
+                  },
+                  "invalidOrigin": {
+                    "value": {
+                      "error": "Invalid login origin."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The internal API key is missing or incorrect, or the email/password combination is invalid.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "credentials": {
+                    "value": {
+                      "error": "Invalid email or password."
+                    }
+                  },
+                  "internalKey": {
+                    "value": {
+                      "error": "Internal API authentication required."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/RequestBodyTooLarge"
+          },
+          "429": {
+            "description": "The account or trusted origin exhausted its login attempt allowance.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 900
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Too many login attempts. Please try again later."
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/logout": {
+      "post": {
+        "operationId": "logout",
+        "summary": "Revoke the current session",
+        "tags": [
+          "Authentication"
+        ],
+        "description": "Revokes only the session identified by the bearer token. Other sessions remain valid. An already revoked or expired token is rejected by authentication.",
+        "security": [
+          {
+            "internalApiKey": [],
+            "userSession": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The current session was revoked. No response body.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/me": {
+      "get": {
+        "operationId": "getCurrentUser",
+        "summary": "Get the authenticated user profile",
+        "tags": [
+          "Users"
+        ],
+        "description": "Returns only the current user ID, email, and role. Password hashes and session tokens are not included.",
+        "security": [
+          {
+            "internalApiKey": [],
+            "userSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The current user profile.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserProfile"
+                },
+                "example": {
+                  "id": 1,
+                  "email": "customer@example.com",
+                  "role": "customer"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/orders": {
+      "post": {
+        "operationId": "createOrder",
+        "summary": "Create an order for the authenticated customer",
+        "tags": [
+          "Orders"
+        ],
+        "description": "The API calculates prices and atomically creates the order, saves its items, and deducts stock. The customer comes from the session, not the request body. A failure rolls back the entire operation. New orders start with pending payment; creating an order does not charge money. A repeated matching idempotent request returns the original order with status 201 without another stock deduction.",
+        "security": [
+          {
+            "internalApiKey": [],
+            "userSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Strongly recommended for safe retries. Reuse the same key for retries of the same checkout; use a new key after changing the items. Keys are scoped to the authenticated customer. Product order in the items array does not affect matching; product IDs and quantities do. A different payload with the same key returns 409. Without a key, repeated requests can create multiple orders.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "example": "checkout-demo-001"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrderInput"
+              },
+              "example": {
+                "items": [
+                  {
+                    "productId": 1,
+                    "quantity": 2
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "A new order was created, or the matching original order was returned for this idempotency key.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderCreated"
+                },
+                "example": {
+                  "id": 42,
+                  "totalCents": 49800
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON, order data, repeated product IDs, or invalid idempotency key. Order validation errors also include an issues array.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "order": {
+                    "value": {
+                      "error": "Invalid order data."
+                    }
+                  },
+                  "key": {
+                    "value": {
+                      "error": "Invalid idempotency key."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "409": {
+            "description": "A product is unavailable, stock is insufficient, or the key belongs to a different payload for this customer.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderConflict"
+                },
+                "examples": {
+                  "stock": {
+                    "value": {
+                      "code": "STOCK_UNAVAILABLE",
+                      "error": "Product unavailable or insufficient stock."
+                    }
+                  },
+                  "idempotency": {
+                    "value": {
+                      "code": "IDEMPOTENCY_CONFLICT",
+                      "error": "Idempotency key was already used for a different order."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/RequestBodyTooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/orders/{id}": {
+      "get": {
+        "operationId": "getCustomerOrder",
+        "summary": "Get an order owned by the authenticated customer",
+        "tags": [
+          "Orders"
+        ],
+        "description": "The lookup filters by both order ID and authenticated customer ID. Orders owned by another customer return the same 404 as nonexistent orders. This endpoint currently returns only ID, total, and creation time; it does not return order items or payment status.",
+        "security": [
+          {
+            "internalApiKey": [],
+            "userSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The customer order.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerOrder"
+                },
+                "example": {
+                  "id": 42,
+                  "totalCents": 49800,
+                  "createdAt": "2026-12-01T12:00:00.000Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The order identifier is invalid.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Invalid order ID."
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "No order with this ID belongs to the current customer.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Order not found."
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/payments/simulate": {
+      "post": {
+        "operationId": "simulatePayment",
+        "summary": "Simulate a successful payment event",
+        "tags": [
+          "Payments"
+        ],
+        "description": "Study-only simulator, registered only when NODE_ENV is not production. Requires an authenticated administrator and the configured internal API key. This is not a real payment gateway and does not charge money. The event and paid order status are committed in the same transaction. Repeating an event for the same order succeeds with 204 without another update. Reusing its eventId for another order returns 409. The route is absent in production, including for administrators; the JSON 404 documented below applies only when the simulator is enabled and the order does not exist.",
+        "x-local-only": true,
+        "security": [
+          {
+            "internalApiKey": [],
+            "userSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentEventInput"
+              },
+              "example": {
+                "eventId": "payment-demo-001",
+                "orderId": 42
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The event was processed, or the same event had already been processed for this order. No response body.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON or payment event fields.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Invalid payment event data."
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/AdminForbidden"
+          },
+          "404": {
+            "description": "The simulator is enabled, but the order does not exist.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Order not found."
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The event identifier is already associated with a different order.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Payment event belongs to a different order."
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/RequestBodyTooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "internalApiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Internal-Api-Key",
+        "description": "Server-to-server credential. Never expose it in browser code or documentation examples. Optional only in local environments where API_INTERNAL_KEY is not configured."
+      },
+      "userSession": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "Opaque session token",
+        "description": "Session token returned by POST /login. Required in addition to the internal API key on authenticated operations. This is not a JWT."
+      }
+    },
+    "headers": {
+      "RequestId": {
+        "description": "Server-generated request identifier for log correlation.",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "Product": {
+        "type": "object",
+        "required": [
+          "id",
+          "sku",
+          "name",
+          "description",
+          "category",
+          "priceCents",
+          "imageUrl",
+          "stock"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "phones",
+              "audio",
+              "wearables",
+              "other"
+            ]
+          },
+          "priceCents": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "description": "Unit price expressed in cents."
+          },
+          "imageUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Product image path, or null if no image is configured."
+          },
+          "stock": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "ProductsResponse": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Product"
+            }
+          }
+        }
+      },
+      "CreateProductInput": {
+        "type": "object",
+        "required": [
+          "sku",
+          "name",
+          "priceCents",
+          "stock"
+        ],
+        "description": "String fields are trimmed before validation. Additional fields are ignored.",
+        "properties": {
+          "sku": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Non-empty SKU after trimming. Must be unique."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Non-empty product name after trimming."
+          },
+          "priceCents": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "stock": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500,
+            "default": "",
+            "description": "Maximum length applies after trimming."
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "phones",
+              "audio",
+              "wearables",
+              "other"
+            ],
+            "default": "other"
+          },
+          "imageUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2048,
+            "pattern": "^/images/[^\\s?#]+$",
+            "default": null,
+            "description": "A local path under /images/, or null. String validation applies after trimming."
+          }
+        }
+      },
+      "StockAdjustmentInput": {
+        "type": "object",
+        "required": [
+          "adjustment"
+        ],
+        "properties": {
+          "adjustment": {
+            "type": "integer",
+            "minimum": -2147483647,
+            "maximum": 2147483647,
+            "not": {
+              "const": 0
+            },
+            "description": "Signed quantity to add to the current stock. Zero is not allowed."
+          }
+        }
+      },
+      "StockAdjustmentResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "stock"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "stock": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "LoginInput": {
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Email address. Leading and trailing whitespace is trimmed."
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "writeOnly": true
+          }
+        }
+      },
+      "LoginResponse": {
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Opaque bearer token, valid for one hour unless revoked earlier. The API returns a token; it does not set a browser cookie."
+          }
+        }
+      },
+      "UserProfile": {
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "role"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "customer",
+              "admin"
+            ]
+          }
+        }
+      },
+      "OrderItemInput": {
+        "type": "object",
+        "required": [
+          "productId",
+          "quantity"
+        ],
+        "properties": {
+          "productId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      },
+      "CreateOrderInput": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "description": "Each productId must appear only once, even if quantities differ.",
+            "items": {
+              "$ref": "#/components/schemas/OrderItemInput"
+            }
+          }
+        }
+      },
+      "OrderCreated": {
+        "type": "object",
+        "required": [
+          "id",
+          "totalCents"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "totalCents": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "description": "Total calculated by the API from current product prices, expressed in cents."
+          }
+        }
+      },
+      "CustomerOrder": {
+        "type": "object",
+        "required": [
+          "id",
+          "totalCents",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "totalCents": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "OrderConflict": {
+        "type": "object",
+        "required": [
+          "code",
+          "error"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "STOCK_UNAVAILABLE",
+              "IDEMPOTENCY_CONFLICT"
+            ]
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "PaymentEventInput": {
+        "type": "object",
+        "required": [
+          "eventId",
+          "orderId"
+        ],
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "description": "Unique event identifier. Leading and trailing whitespace is trimmed before validation."
+          },
+          "orderId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        }
+      }
+    },
+    "responses": {
+      "InternalApiUnauthorized": {
+        "description": "The internal API key is missing or incorrect.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Internal API authentication required."
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "The configured internal API key is missing or incorrect, or the user session is missing, invalid, revoked, or expired.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Authentication required."
+            }
+          }
+        }
+      },
+      "AdminForbidden": {
+        "description": "The authenticated user does not have the admin role.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Admin access required."
+            }
+          }
+        }
+      },
+      "RequestBodyTooLarge": {
+        "description": "The JSON body exceeds the configured 16kb limit.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Request body is too large."
+            }
+          }
+        }
+      },
+      "InternalServerError": {
+        "description": "An unexpected server or database error occurred.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Internal server error."
+            }
+          }
+        }
+      }
+    }
+  }
+}

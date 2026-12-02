@@ -83,6 +83,9 @@ jobs:
       - name: Check types
         run: npm run check
 
+      - name: Validate OpenAPI contract
+        run: npm run check:openapi
+
       - name: Apply migrations
         run: npm run migrate
 
