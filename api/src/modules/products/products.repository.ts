@@ -6,7 +6,7 @@ type ListProductsInput = {
   query: string;
 };
 
-type CreateProductInput = {
+export type CreateProductInput = {
   sku: string;
   name: string;
   priceCents: number;

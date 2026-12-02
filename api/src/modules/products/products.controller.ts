@@ -1,8 +1,14 @@
 import type { RequestHandler } from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod';
-import { adjustProductStock, createProduct, listProducts } from './products.repository.js';
+import { listProducts } from './products.repository.js';
 import { productDetailsSchema, stockAdjustmentSchema } from './products.schema.js';
+import {
+  adjustProductStock,
+  createProduct,
+  DuplicateProductSku,
+  StockAdjustmentRejected,
+} from './products.service.js';
 
 export function createProductsController(db: Pool) {
   const list: RequestHandler = async (request, response) => {
@@ -105,13 +111,9 @@ export function createProductsController(db: Pool) {
 
       response.status(201).json(product);
     } catch (error) {
-      if (
-        error instanceof Error &&
-        'code' in error &&
-        error.code === '23505'
-      ) {
+      if (error instanceof DuplicateProductSku) {
         response.status(409).json({
-          error: 'A product with this SKU already exists.',
+          error: error.message,
         });
         return;
       }
@@ -136,20 +138,24 @@ export function createProductsController(db: Pool) {
       return;
     }
 
-    const product = await adjustProductStock(
-      db,
-      parsedId.data,
-      parsedBody.data.adjustment,
-    );
+    try {
+      const product = await adjustProductStock(
+        db,
+        parsedId.data,
+        parsedBody.data.adjustment,
+      );
 
-    if (!product) {
-      response.status(409).json({
-        error: 'Product not found or stock adjustment exceeds allowed limits.',
-      });
-      return;
+      response.json(product);
+    } catch (error) {
+      if (error instanceof StockAdjustmentRejected) {
+        response.status(409).json({
+          error: error.message,
+        });
+        return;
+      }
+
+      throw error;
     }
-
-    response.json(product);
   };
 
   return { list, create, adjustStock };
