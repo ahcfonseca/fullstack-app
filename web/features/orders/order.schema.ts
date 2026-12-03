@@ -8,6 +8,7 @@ export const orderSchema = z.object({
 
 export const ordersResponseSchema = z.object({
     items: z.array(orderSchema),
+    hasMore: z.boolean(),
 });
 
 export type Order = z.infer<typeof orderSchema>;

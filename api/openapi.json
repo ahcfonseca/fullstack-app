@@ -856,7 +856,8 @@
                 "schema": {
                   "type": "object",
                   "required": [
-                    "items"
+                    "items",
+                    "hasMore"
                   ],
                   "properties": {
                     "items": {
@@ -864,6 +865,10 @@
                       "items": {
                         "$ref": "#/components/schemas/CustomerOrder"
                       }
+                    },
+                    "hasMore": {
+                      "type": "boolean",
+                      "description": "Whether more orders exist after this page."
                     }
                   }
                 }

@@ -88,7 +88,7 @@ export async function getCustomerOrders(
     }
 
     const data: unknown = await response.json();
-    const { items } = ordersResponseSchema.parse(data);
+    const { items, hasMore } = ordersResponseSchema.parse(data);
 
-    return { status: 'success', items } as const;
+    return { status: 'success', items, hasMore } as const;
 }

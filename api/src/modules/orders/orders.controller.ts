@@ -19,14 +19,17 @@ export function createOrdersController(db: Pool) {
       return;
     }
 
-    const items = await listCustomerOrders(
+    const orders = await listCustomerOrders(
       db,
       response.locals.user.id,
-      parsed.data.limit,
+      parsed.data.limit + 1,
       parsed.data.offset,
     );
 
-    response.json({ items });
+    const hasMore = orders.length > parsed.data.limit;
+    const items = orders.slice(0, parsed.data.limit);
+
+    response.json({ items, hasMore });
   };
 
   const create: RequestHandler = async (request, response) => {

@@ -45,6 +45,20 @@ describe('Orders', { concurrency: false }, () => {
       ]);
   });
 
+  test('reports no more orders when the last page is full', async (t) => {
+      const { app, close } = buildApp(process.env.DATABASE_URL!);
+      t.after(close);
+
+      const token = await login(app);
+      const response = await request(app)
+          .get('/orders?limit=2')
+          .set('Authorization', `Bearer ${token}`);
+
+      assert.equal(response.status, 200);
+      assert.equal(response.body.items.length, 2);
+      assert.equal(response.body.hasMore, false);
+  });
+
   test('applies limit and offset to customer orders', async (t) => {
       const databaseUrl = process.env.DATABASE_URL!;
       const { app, close } = buildApp(databaseUrl);
@@ -75,6 +89,7 @@ describe('Orders', { concurrency: false }, () => {
               createdAt: '2026-02-02T10:00:00.000Z',
           },
       ]);
+      assert.equal(response.body.hasMore, true);
   });
 
   test('rejects a zero limit when listing orders', async (t) => {
