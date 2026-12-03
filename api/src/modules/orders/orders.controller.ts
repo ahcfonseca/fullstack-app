@@ -3,7 +3,8 @@ import type { Pool } from 'pg';
 import { IdempotencyConflict, StockUnavailable } from './orders.errors.js';
 import {
   findCustomerOrderById,
-  listCustomerOrders,
+  listCustomerOrderItems,
+  listCustomerOrders
 } from './orders.repository.js';
 import { idempotencyKeySchema, listOrdersQuerySchema, orderIdSchema, orderSchema } from './orders.schema.js';
 import { createOrder } from './orders.service.js';
@@ -99,7 +100,13 @@ export function createOrdersController(db: Pool) {
       return;
     }
 
-    response.json(order);
+    const items = await listCustomerOrderItems(
+      db,
+      parsed.data,
+      response.locals.user.id,
+    );
+
+    response.json({ ...order, items });
   };
 
   return { create, getById, list };

@@ -5,7 +5,7 @@ import {
     checkoutResponseSchema,
     type CheckoutInput,
 } from '@/features/checkout/checkout.schema';
-import { ordersResponseSchema } from '@/features/orders/order.schema';
+import { orderDetailsSchema, ordersResponseSchema } from '@/features/orders/order.schema';
 import { createApiHeaders } from './headers';
 
 export async function submitOrder(
@@ -91,4 +91,43 @@ export async function getCustomerOrders(
     const { items, hasMore } = ordersResponseSchema.parse(data);
 
     return { status: 'success', items, hasMore } as const;
+}
+
+export async function getCustomerOrder(
+    token: string,
+    orderId: number,
+) {
+    const apiUrl = process.env.API_URL;
+
+    if (!apiUrl) {
+        throw new Error('API_URL is missing.');
+    }
+
+    const response = await fetch(
+        new URL(`/orders/${orderId}`, apiUrl),
+        {
+            headers: createApiHeaders({
+                Authorization: `Bearer ${token}`,
+            }),
+            cache: 'no-store',
+            signal: AbortSignal.timeout(5000),
+        },
+    );
+
+    if (response.status === 401) {
+        return { status: 'unauthenticated' } as const;
+    }
+
+    if (response.status === 404) {
+        return { status: 'not-found' } as const;
+    }
+
+    if (!response.ok) {
+        throw new Error('Unable to load the order.');
+    }
+
+    const data: unknown = await response.json();
+    const order = orderDetailsSchema.parse(data);
+
+    return { status: 'success', order } as const;
 }

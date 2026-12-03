@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('signs in and places an order', async ({ page }) => {
+test('signs in, places an order, and views its details from history', async ({ page }) => {
   await page.goto('/login');
 
   await page.getByLabel('Email', { exact: true })
@@ -46,6 +46,8 @@ test('signs in and places an order', async ({ page }) => {
   ).toBeVisible();
 
   await expect(page.getByText(/^Order #\d+$/)).toBeVisible();
+  const orderLabel = (await page.getByText(/^Order #\d+$/).innerText()).trim();
+  const orderId = orderLabel.replace('Order #', '');
 
   await expect(
     page.getByText('Total: $25.00', { exact: true }),
@@ -54,4 +56,28 @@ test('signs in and places an order', async ({ page }) => {
   await expect(
     page.getByText('Your bag is empty.', { exact: true }),
   ).toBeVisible();
+
+  await page.goto('/orders');
+
+  const orderCard = page.getByRole('listitem').filter({
+    has: page.getByRole('heading', { name: orderLabel, exact: true }),
+  });
+  await orderCard.getByRole('link', { name: /View order/ }).click();
+
+  await expect(page).toHaveURL(`/orders/${orderId}`);
+  await expect(page.getByRole('heading', {
+    name: orderLabel,
+    exact: true,
+  })).toBeVisible();
+  await expect(page.getByRole('heading', {
+    name: 'E2E Headphones',
+    exact: true,
+  })).toBeVisible();
+  await expect(page.getByText('Quantity: 1', { exact: true })).toBeVisible();
+  await expect(page.getByText('Unit price: $25.00', { exact: true })).toBeVisible();
+  await expect(page.getByText('Subtotal: $25.00', { exact: true })).toBeVisible();
+  await expect(page.getByText('Total: $25.00', { exact: true })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Back to my orders', exact: true }).click();
+  await expect(page).toHaveURL('/orders');
 });

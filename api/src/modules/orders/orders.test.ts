@@ -350,6 +350,52 @@ describe('Orders', { concurrency: false }, () => {
       assert.equal(response.body.totalCents, created.body.totalCents);
   });
 
+  test('returns order items with the unit price recorded at purchase', async (t) => {
+      const databaseUrl = process.env.DATABASE_URL!;
+      const { app, close } = buildApp(databaseUrl);
+      const db = new Pool({ connectionString: databaseUrl });
+
+      t.after(close);
+      t.after(() => db.end());
+
+      const token = await login(app);
+      const productResult = await db.query<{ id: number }>(
+          `INSERT INTO products (sku, name, price_cents, stock)
+           VALUES ($1, $2, $3, $4)
+           RETURNING id`,
+          ['ORDER-DETAILS-001', 'Studio Headphones', 2500, 5],
+      );
+      const productId = productResult.rows[0].id;
+
+      const created = await request(app)
+          .post('/orders')
+          .set('Authorization', `Bearer ${token}`)
+          .send({ items: [{ productId, quantity: 2 }] });
+
+      assert.equal(created.status, 201);
+
+      await db.query(
+          'UPDATE products SET price_cents = $2 WHERE id = $1',
+          [productId, 4000],
+      );
+
+      const response = await request(app)
+          .get(`/orders/${created.body.id}`)
+          .set('Authorization', `Bearer ${token}`);
+
+      assert.equal(response.status, 200);
+      assert.equal(response.body.id, created.body.id);
+      assert.equal(response.body.totalCents, 5000);
+      assert.deepEqual(response.body.items, [
+          {
+              productId,
+              name: 'Studio Headphones',
+              quantity: 2,
+              unitPriceCents: 2500,
+          },
+      ]);
+  });
+
   test('prevents a customer from reading another customer’s order', async (t) => {
       const { app, close } = buildApp(process.env.DATABASE_URL!);
       t.after(close);

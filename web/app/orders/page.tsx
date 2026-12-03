@@ -76,6 +76,12 @@ export default async function OrdersPage({
                                     </time>
                                 </p>
                                 <p>{currencyFormatter.format(order.totalCents / 100)}</p>
+                                <Link
+                                    href={`/orders/${order.id}`}
+                                    className={styles.back}
+                                >
+                                    View order ↗
+                                </Link>
                             </li>
                         ))}
                     </ul>

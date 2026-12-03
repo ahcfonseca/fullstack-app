@@ -904,7 +904,7 @@
         "tags": [
           "Orders"
         ],
-        "description": "The lookup filters by both order ID and authenticated customer ID. Orders owned by another customer return the same 404 as nonexistent orders. This endpoint currently returns only ID, total, and creation time; it does not return order items or payment status.",
+        "description": "The lookup filters by both order ID and authenticated customer ID. Orders owned by another customer return the same 404 as nonexistent orders. Returns ID, total, creation time, and order items with current product names and unit prices recorded at purchase.",
         "security": [
           {
             "internalApiKey": [],
@@ -934,12 +934,20 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CustomerOrder"
+                  "$ref": "#/components/schemas/OrderDetails"
                 },
                 "example": {
                   "id": 42,
                   "totalCents": 49800,
-                  "createdAt": "2026-12-01T12:00:00.000Z"
+                  "createdAt": "2026-12-01T12:00:00.000Z",
+                  "items": [
+                    {
+                      "productId": 1,
+                      "name": "Studio One",
+                      "quantity": 2,
+                      "unitPriceCents": 24900
+                    }
+                  ]
                 }
               }
             }
@@ -1435,6 +1443,45 @@
             "format": "date-time"
           }
         }
+      },
+      "OrderDetails": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CustomerOrder"
+          },
+          {
+            "type": "object",
+            "required": ["items"],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["productId", "name", "quantity", "unitPriceCents"],
+                  "properties": {
+                    "productId": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "The current product name."
+                    },
+                    "quantity": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "unitPriceCents": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "The unit price in cents recorded at purchase."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
       },
       "OrderConflict": {
         "type": "object",

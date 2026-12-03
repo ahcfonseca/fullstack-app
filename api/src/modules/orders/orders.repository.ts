@@ -136,3 +136,32 @@ export async function listCustomerOrders(
 
   return result.rows;
 }
+
+type CustomerOrderItem = {
+  productId: number;
+  name: string;
+  quantity: number;
+  unitPriceCents: number;
+};
+
+export async function listCustomerOrderItems(
+  db: Pool,
+  orderId: number,
+  customerId: number,
+): Promise<CustomerOrderItem[]> {
+  const result = await db.query<CustomerOrderItem>(
+    `SELECT
+            oi.product_id AS "productId",
+            p.name,
+            oi.quantity,
+            oi.unit_price_cents AS "unitPriceCents"
+         FROM order_items oi
+         JOIN orders o ON o.id = oi.order_id
+         JOIN products p ON p.id = oi.product_id
+         WHERE oi.order_id = $1 AND o.customer_id = $2
+         ORDER BY oi.product_id`,
+    [orderId, customerId],
+  );
+
+  return result.rows;
+}

@@ -12,3 +12,16 @@ export const ordersResponseSchema = z.object({
 });
 
 export type Order = z.infer<typeof orderSchema>;
+
+export const orderItemSchema = z.object({
+    productId: z.number().int().positive(),
+    name: z.string(),
+    quantity: z.number().int().positive(),
+    unitPriceCents: z.number().int().positive(),
+});
+
+export const orderDetailsSchema = orderSchema.extend({
+    items: z.array(orderItemSchema),
+});
+
+export type OrderDetails = z.infer<typeof orderDetailsSchema>;
