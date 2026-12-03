@@ -1,11 +1,34 @@
 import type { RequestHandler } from 'express';
 import type { Pool } from 'pg';
-import { findCustomerOrderById } from './orders.repository.js';
-import { idempotencyKeySchema, orderIdSchema, orderSchema } from './orders.schema.js';
-import { createOrder } from './orders.service.js';
 import { IdempotencyConflict, StockUnavailable } from './orders.errors.js';
+import {
+  findCustomerOrderById,
+  listCustomerOrders,
+} from './orders.repository.js';
+import { idempotencyKeySchema, listOrdersQuerySchema, orderIdSchema, orderSchema } from './orders.schema.js';
+import { createOrder } from './orders.service.js';
 
 export function createOrdersController(db: Pool) {
+  const list: RequestHandler = async (request, response) => {
+    const parsed = listOrdersQuerySchema.safeParse(request.query);
+
+    if (!parsed.success) {
+      response.status(400).json({
+        error: 'Invalid order query parameters.',
+      });
+      return;
+    }
+
+    const items = await listCustomerOrders(
+      db,
+      response.locals.user.id,
+      parsed.data.limit,
+      parsed.data.offset,
+    );
+
+    response.json({ items });
+  };
+
   const create: RequestHandler = async (request, response) => {
     const parsed = orderSchema.safeParse(request.body);
 
@@ -76,5 +99,5 @@ export function createOrdersController(db: Pool) {
     response.json(order);
   };
 
-  return { create, getById };
+  return { create, getById, list };
 }

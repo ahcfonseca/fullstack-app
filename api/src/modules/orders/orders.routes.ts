@@ -8,6 +8,7 @@ export function createOrdersRouter(db: Pool) {
   const controller = createOrdersController(db);
 
   router.post('/orders', authenticate(db), controller.create);
+  router.get('/orders', authenticate(db), controller.list);
   router.get('/orders/:id', authenticate(db), controller.getById);
 
   return router;

@@ -23,3 +23,8 @@ export const orderSchema = z.object({
     path: ['items'],
   },
 );
+
+export const listOrdersQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  offset: z.coerce.number().int().min(0).max(2147483647).default(0),
+});

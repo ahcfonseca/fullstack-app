@@ -118,3 +118,21 @@ export async function insertOrderItem(
     [orderId, item.productId, item.quantity, item.unitPriceCents],
   );
 }
+
+export async function listCustomerOrders(
+  db: Pool,
+  customerId: number,
+  limit = 20,
+  offset = 0,
+): Promise<CustomerOrder[]> {
+  const result = await db.query<CustomerOrder>(
+    `SELECT id, total_cents AS "totalCents", created_at AS "createdAt"
+     FROM orders
+     WHERE customer_id = $1
+     ORDER BY created_at DESC, id DESC
+     LIMIT $2 OFFSET $3`,
+    [customerId, limit, offset],
+  );
+
+  return result.rows;
+}

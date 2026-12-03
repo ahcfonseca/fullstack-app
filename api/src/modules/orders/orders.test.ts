@@ -9,6 +9,114 @@ import { login } from '../../test/helpers.js';
 describe('Orders', { concurrency: false }, () => {
   before(resetTestDatabase);
 
+  test('lists only the authenticated customer orders', async (t) => {
+      const databaseUrl = process.env.DATABASE_URL!;
+      const { app, close } = buildApp(databaseUrl);
+      const db = new Pool({ connectionString: databaseUrl });
+
+      t.after(close);
+      t.after(() => db.end());
+
+      const token = await login(app);
+      const result = await db.query<{ id: number }>(
+          `INSERT INTO orders (customer_id, total_cents, created_at)
+           VALUES (1, 1500, '2026-01-01T10:00:00Z'),
+                  (2, 9000, '2026-01-02T10:00:00Z'),
+                  (1, 3000, '2026-01-03T10:00:00Z')
+           RETURNING id`,
+      );
+
+      const response = await request(app)
+          .get('/orders')
+          .set('Authorization', `Bearer ${token}`);
+
+      assert.equal(response.status, 200);
+      assert.deepEqual(response.body.items, [
+          {
+              id: result.rows[2].id,
+              totalCents: 3000,
+              createdAt: '2026-01-03T10:00:00.000Z',
+          },
+          {
+              id: result.rows[0].id,
+              totalCents: 1500,
+              createdAt: '2026-01-01T10:00:00.000Z',
+          },
+      ]);
+  });
+
+  test('applies limit and offset to customer orders', async (t) => {
+      const databaseUrl = process.env.DATABASE_URL!;
+      const { app, close } = buildApp(databaseUrl);
+      const db = new Pool({ connectionString: databaseUrl });
+
+      t.after(close);
+      t.after(() => db.end());
+
+      const token = await login(app, 'other@example.com');
+      const result = await db.query<{ id: number }>(
+          `INSERT INTO orders (customer_id, total_cents, created_at)
+           VALUES (2, 1000, '2026-02-01T10:00:00Z'),
+                  (2, 2000, '2026-02-02T10:00:00Z'),
+                  (1, 9000, '2026-02-03T10:00:00Z'),
+                  (2, 3000, '2026-02-04T10:00:00Z')
+           RETURNING id`,
+      );
+
+      const response = await request(app)
+          .get('/orders?limit=1&offset=1')
+          .set('Authorization', `Bearer ${token}`);
+
+      assert.equal(response.status, 200);
+      assert.deepEqual(response.body.items, [
+          {
+              id: result.rows[1].id,
+              totalCents: 2000,
+              createdAt: '2026-02-02T10:00:00.000Z',
+          },
+      ]);
+  });
+
+  test('rejects a zero limit when listing orders', async (t) => {
+      const { app, close } = buildApp(process.env.DATABASE_URL!);
+      t.after(close);
+
+      const token = await login(app);
+
+      const response = await request(app)
+          .get('/orders?limit=0')
+          .set('Authorization', `Bearer ${token}`);
+
+      assert.equal(response.status, 400);
+      assert.equal(response.body.error, 'Invalid order query parameters.');
+  });
+
+  test('rejects a negative offset when listing orders', async (t) => {
+      const { app, close } = buildApp(process.env.DATABASE_URL!);
+      t.after(close);
+
+      const token = await login(app);
+
+      const response = await request(app)
+          .get('/orders?offset=-1')
+          .set('Authorization', `Bearer ${token}`);
+
+      assert.equal(response.status, 400);
+      assert.equal(response.body.error, 'Invalid order query parameters.');
+  });
+
+  test('rejects listing orders without authentication', async (t) => {
+      const { app, close } = buildApp(process.env.DATABASE_URL!);
+      t.after(close);
+
+      const response = await request(app).get('/orders');
+
+      assert.equal(response.status, 401);
+      assert.deepEqual(response.body, {
+          error: 'Authentication required.',
+      });
+  });
+
   test('creates an order and reduces stock', async (t) => {
       const databaseUrl = process.env.DATABASE_URL!;
       const { app, close } = buildApp(databaseUrl);
