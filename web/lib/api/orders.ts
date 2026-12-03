@@ -5,6 +5,7 @@ import {
     checkoutResponseSchema,
     type CheckoutInput,
 } from '@/features/checkout/checkout.schema';
+import { ordersResponseSchema } from '@/features/orders/order.schema';
 import { createApiHeaders } from './headers';
 
 export async function submitOrder(
@@ -53,4 +54,41 @@ export async function submitOrder(
     const order = checkoutResponseSchema.parse(data);
 
     return { status: 'created', order } as const;
+}
+
+export async function getCustomerOrders(
+    token: string,
+    limit = 20,
+    offset = 0,
+) {
+    const apiUrl = process.env.API_URL;
+
+    if (!apiUrl) {
+        throw new Error('API_URL is missing.');
+    }
+
+    const url = new URL('/orders', apiUrl);
+    url.searchParams.set('limit', String(limit));
+    url.searchParams.set('offset', String(offset));
+
+    const response = await fetch(url, {
+        headers: createApiHeaders({
+            Authorization: `Bearer ${token}`,
+        }),
+        cache: 'no-store',
+        signal: AbortSignal.timeout(5000),
+    });
+
+    if (response.status === 401) {
+        return { status: 'unauthenticated' } as const;
+    }
+
+    if (!response.ok) {
+        throw new Error('Unable to load orders.');
+    }
+
+    const data: unknown = await response.json();
+    const { items } = ordersResponseSchema.parse(data);
+
+    return { status: 'success', items } as const;
 }

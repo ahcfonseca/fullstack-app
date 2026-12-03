@@ -1,10 +1,11 @@
 'use client';
 
-import { useActionState, useId, useLayoutEffect, useRef, useState } from 'react';
-import type { User } from './user.schema';
-import styles from './account-menu.module.css';
 import { Button } from '@/components/ui/button';
+import Link from 'next/link';
+import { useActionState, useId, useLayoutEffect, useRef, useState } from 'react';
+import styles from './account-menu.module.css';
 import { logoutAction, type LogoutState } from './logout.action';
+import type { User } from './user.schema';
 
 const initialLogoutState: LogoutState = {};
 
@@ -102,6 +103,13 @@ export function AccountMenu({ user }: { user: User }) {
             <dd>{user.role === 'admin' ? 'Administrator' : 'Customer'}</dd>
           </div>
         </dl>
+        <Link
+          href="/orders"
+          className={styles.ordersLink}
+          onClick={() => popupRef.current?.hidePopover()}
+        >
+          My orders ↗
+        </Link>
         <form action={logoutFormAction} className={styles.logout}>
           {logoutState.error && (
             <p role="alert" className={styles.error}>

@@ -89,3 +89,13 @@
   color: var(--color-danger);
   font-size: var(--font-size-small);
 }
+
+.ordersLink {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-min-height);
+  margin-top: var(--space-4);
+  color: var(--color-text);
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
