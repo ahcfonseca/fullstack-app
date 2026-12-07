@@ -635,6 +635,132 @@
         }
       }
     },
+    "/users": {
+      "post": {
+        "operationId": "registerCustomer",
+        "summary": "Register a customer account",
+        "tags": ["Users"],
+        "description": "Requires the configured internal API key but no user session. When internal API protection is enabled, a trusted registration origin is required and limited to five attempts per 15-minute window, including successful registrations and invalid registration data. Attempts are counted before password hashing. Successful registrations do not reset the window; the next attempt after expiry starts a new window. Origin checks and this limit are disabled in unprotected local development. Email addresses are trimmed and lowercased before validation and storage. Passwords are stored as Argon2id hashes and are not trimmed. The account role is always customer; any role supplied in the request is ignored. The response includes no password, hash, or session token. Registration does not sign the user in.",
+        "security": [{ "internalApiKey": [] }],
+        "parameters": [
+          {
+            "name": "X-Registration-Origin",
+            "in": "header",
+            "required": true,
+            "description": "Single IPv4 or IPv6 address obtained by the trusted Next.js server. Required when internal API protection is enabled; it may be omitted only in unprotected local development. Do not populate it from browser form data or untrusted forwarded headers.",
+            "schema": {
+              "type": "string",
+              "anyOf": [
+                { "format": "ipv4" },
+                { "format": "ipv6" }
+              ]
+            },
+            "example": "192.0.2.120"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterUserInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The customer account was created.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/UserProfile" },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "role": { "const": "customer" }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "id": 4,
+                  "email": "new-customer@example.com",
+                  "role": "customer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid registration data, malformed JSON, or a missing or invalid registration origin when internal API protection is enabled.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" },
+                "examples": {
+                  "invalidData": {
+                    "value": { "error": "Invalid registration data." }
+                  },
+                  "missingOrigin": {
+                    "value": { "error": "Registration origin is required." }
+                  },
+                  "invalidOrigin": {
+                    "value": { "error": "Invalid registration origin." }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/InternalApiUnauthorized"
+          },
+          "409": {
+            "description": "The normalized email address is already registered.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" },
+                "example": { "error": "Email already registered." }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/RequestBodyTooLarge"
+          },
+          "429": {
+            "description": "The trusted origin exhausted its registration attempt allowance.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 900
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" },
+                "example": {
+                  "error": "Too many registration attempts. Please try again later."
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
     "/me": {
       "get": {
         "operationId": "getCurrentUser",
@@ -1303,6 +1429,25 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 2147483647
+          }
+        }
+      },
+      "RegisterUserInput": {
+        "type": "object",
+        "required": ["email", "password"],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "description": "Email address after trimming leading and trailing whitespace and converting to lowercase. The length limit applies to the normalized value."
+          },
+          "password": {
+            "type": "string",
+            "minLength": 15,
+            "maxLength": 128,
+            "writeOnly": true,
+            "description": "Password used to create the account. Whitespace is preserved."
           }
         }
       },

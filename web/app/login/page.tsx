@@ -1,7 +1,7 @@
-import type { Metadata } from 'next';
-import Link from 'next/link';
 import { Container } from '@/components/layout/container';
 import { LoginForm } from '@/features/auth/login-form';
+import type { Metadata } from 'next';
+import Link from 'next/link';
 import styles from './page.module.css';
 
 export const metadata: Metadata = {
@@ -23,6 +23,10 @@ export default function LoginPage() {
                     </p>
 
                     <LoginForm />
+                    <p className={styles.description}>
+                        Don&apos;t have an account?{' '}
+                        <Link href="/register">Create account ↗</Link>
+                    </p>
                 </div>
             </Container>
         </main>

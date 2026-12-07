@@ -23,7 +23,7 @@ try {
     await client.query('BEGIN');
 
     await client.query(
-      `TRUNCATE TABLE login_origin_attempts, payment_events, idempotency_keys, login_attempts, sessions,
+      `TRUNCATE TABLE registration_attempts, login_origin_attempts, payment_events, idempotency_keys, login_attempts, sessions,
          order_items, orders, products, users RESTART IDENTITY`,
     );
 

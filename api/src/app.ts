@@ -36,7 +36,10 @@ export function buildApp(databaseUrl: string, options: AppOptions = {}) {
   app.use(createAuthRouter(db, {
     requireLoginOrigin: Boolean(options.internalApiKey),
   }));
-  app.use(createUsersRouter(db));
+
+  app.use(createUsersRouter(db, {
+    requireRegistrationOrigin: Boolean(options.internalApiKey),
+  }));
 
   if (!isProduction) {
     app.use(createPaymentsRouter(db));
