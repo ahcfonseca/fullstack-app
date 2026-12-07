@@ -36,7 +36,7 @@ test('recovers a confirmed order after its first response is lost', async ({ pag
 
   await page.route('**/checkout', async (route) => {
     const intercepted = route.request();
-    if (intercepted.method() !== 'POST' || !intercepted.headers()['next-action']) {
+    if (intercepted.method() !== 'POST' || !intercepted.headers()['next-action'] || !intercepted.postData()?.includes('idempotencyKey')) {
       await route.continue();
       return;
     }

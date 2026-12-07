@@ -130,7 +130,7 @@
       "get": {
         "operationId": "listProducts",
         "summary": "List and search products",
-        "description": "Returns products ordered by ascending ID. Query parameters must each be provided as a single value. Pagination values must contain only decimal digits. No user session is required; the global internal API key requirement still applies.",
+        "description": "Returns products ordered by ascending ID. Query parameters must each be provided as a single value. Pagination values must contain only decimal digits. No user session is required; the global internal API key requirement still applies. Only active products are returned.",
         "tags": [
           "Products"
         ],
@@ -639,9 +639,15 @@
       "post": {
         "operationId": "registerCustomer",
         "summary": "Register a customer account",
-        "tags": ["Users"],
+        "tags": [
+          "Users"
+        ],
         "description": "Requires the configured internal API key but no user session. When internal API protection is enabled, a trusted registration origin is required and limited to five attempts per 15-minute window, including successful registrations and invalid registration data. Attempts are counted before password hashing. Successful registrations do not reset the window; the next attempt after expiry starts a new window. Origin checks and this limit are disabled in unprotected local development. Email addresses are trimmed and lowercased before validation and storage. Passwords are stored as Argon2id hashes and are not trimmed. The account role is always customer; any role supplied in the request is ignored. The response includes no password, hash, or session token. Registration does not sign the user in.",
-        "security": [{ "internalApiKey": [] }],
+        "security": [
+          {
+            "internalApiKey": []
+          }
+        ],
         "parameters": [
           {
             "name": "X-Registration-Origin",
@@ -651,8 +657,12 @@
             "schema": {
               "type": "string",
               "anyOf": [
-                { "format": "ipv4" },
-                { "format": "ipv6" }
+                {
+                  "format": "ipv4"
+                },
+                {
+                  "format": "ipv6"
+                }
               ]
             },
             "example": "192.0.2.120"
@@ -680,11 +690,15 @@
               "application/json": {
                 "schema": {
                   "allOf": [
-                    { "$ref": "#/components/schemas/UserProfile" },
+                    {
+                      "$ref": "#/components/schemas/UserProfile"
+                    },
                     {
                       "type": "object",
                       "properties": {
-                        "role": { "const": "customer" }
+                        "role": {
+                          "const": "customer"
+                        }
                       }
                     }
                   ]
@@ -701,16 +715,24 @@
             "description": "Invalid registration data, malformed JSON, or a missing or invalid registration origin when internal API protection is enabled.",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/Error" },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
                 "examples": {
                   "invalidData": {
-                    "value": { "error": "Invalid registration data." }
+                    "value": {
+                      "error": "Invalid registration data."
+                    }
                   },
                   "missingOrigin": {
-                    "value": { "error": "Registration origin is required." }
+                    "value": {
+                      "error": "Registration origin is required."
+                    }
                   },
                   "invalidOrigin": {
-                    "value": { "error": "Invalid registration origin." }
+                    "value": {
+                      "error": "Invalid registration origin."
+                    }
                   }
                 }
               }
@@ -723,8 +745,12 @@
             "description": "The normalized email address is already registered.",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/Error" },
-                "example": { "error": "Email already registered." }
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Email already registered."
+                }
               }
             }
           },
@@ -748,7 +774,9 @@
             },
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/Error" },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
                 "example": {
                   "error": "Too many registration attempts. Please try again later."
                 }
@@ -1227,8 +1255,761 @@
           },
           "500": {
             "$ref": "#/components/responses/InternalServerError"
+          },
+          "503": {
+            "description": "The local simulator failed or timed out. No payment event is applied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
+      }
+    },
+    "/admin/products": {
+      "get": {
+        "operationId": "listAdminProducts",
+        "summary": "List products including inactive products",
+        "tags": [
+          "Products"
+        ],
+        "security": [
+          {
+            "internalApiKey": [],
+            "userSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of products.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "hasMore"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AdminProduct"
+                      }
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/AdminForbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ]
+      }
+    },
+    "/admin/products/{id}": {
+      "patch": {
+        "operationId": "updateAdminProduct",
+        "summary": "Edit or deactivate a product",
+        "tags": [
+          "Products"
+        ],
+        "security": [
+          {
+            "internalApiKey": [],
+            "userSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated product. Stock is changed separately through the stock adjustment endpoint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminProduct"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/AdminForbidden"
+          },
+          "404": {
+            "description": "Resource not found or belongs to another customer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SKU already exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditProductInput"
+              }
+            }
+          }
+        },
+        "description": "Administrator only. Deactivation hides the product from the public catalog and prevents new purchases without deleting order history. Prices on existing orders remain unchanged."
+      }
+    },
+    "/profile": {
+      "get": {
+        "operationId": "getProfile",
+        "summary": "Get your editable profile",
+        "tags": [
+          "Users"
+        ],
+        "security": [
+          {
+            "internalApiKey": [],
+            "userSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current profile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateProfile",
+        "summary": "Update your own profile",
+        "tags": [
+          "Users"
+        ],
+        "security": [
+          {
+            "internalApiKey": [],
+            "userSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated profile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "409": {
+            "description": "Email already registered.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wishlists": {
+      "get": {
+        "operationId": "listWishlists",
+        "summary": "List your wishlists",
+        "tags": [
+          "Wishlists"
+        ],
+        "security": [
+          {
+            "internalApiKey": [],
+            "userSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Your wishlists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Wishlist"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createWishlist",
+        "summary": "Create a wishlist",
+        "tags": [
+          "Wishlists"
+        ],
+        "security": [
+          {
+            "internalApiKey": [],
+            "userSession": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Wishlist created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wishlist"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wishlists/{id}": {
+      "get": {
+        "operationId": "getWishlist",
+        "summary": "Read your wishlist and products",
+        "tags": [
+          "Wishlists"
+        ],
+        "security": [
+          {
+            "internalApiKey": [],
+            "userSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Wishlist details.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WishlistDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "Resource not found or belongs to another customer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "deleteWishlist",
+        "summary": "Delete your wishlist",
+        "tags": [
+          "Wishlists"
+        ],
+        "security": [
+          {
+            "internalApiKey": [],
+            "userSession": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Wishlist deleted."
+          },
+          "400": {
+            "description": "Invalid request data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "Resource not found or belongs to another customer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ]
+      }
+    },
+    "/wishlists/{id}/items/{productId}": {
+      "put": {
+        "operationId": "saveWishlistProduct",
+        "summary": "Add a product without duplicates",
+        "tags": [
+          "Wishlists"
+        ],
+        "security": [
+          {
+            "internalApiKey": [],
+            "userSession": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Product saved or already present."
+          },
+          "400": {
+            "description": "Invalid request data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "Resource not found or belongs to another customer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "removeWishlistProduct",
+        "summary": "Remove a product from your wishlist",
+        "tags": [
+          "Wishlists"
+        ],
+        "security": [
+          {
+            "internalApiKey": [],
+            "userSession": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Product removed or already absent."
+          },
+          "400": {
+            "description": "Invalid request data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "Resource not found or belongs to another customer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ]
+      }
+    },
+    "/cart": {
+      "get": {
+        "operationId": "getCart",
+        "summary": "Recover your saved cart with current prices",
+        "tags": [
+          "Cart"
+        ],
+        "security": [
+          {
+            "internalApiKey": [],
+            "userSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved cart. Inactive products have stock zero.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cart"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceCart",
+        "summary": "Replace your saved cart atomically",
+        "tags": [
+          "Cart"
+        ],
+        "security": [
+          {
+            "internalApiKey": [],
+            "userSession": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Cart saved. An empty array clears it."
+          },
+          "400": {
+            "description": "Invalid request data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "409": {
+            "description": "A product no longer exists. The previous cart is preserved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCartInput"
+              }
+            }
+          }
+        },
+        "description": "The customer is determined by the session. Concurrent replacements are serialized in the database; the last completed replacement wins. This does not reserve stock. Checkout rechecks prices and availability."
       }
     }
   },
@@ -1434,7 +2215,10 @@
       },
       "RegisterUserInput": {
         "type": "object",
-        "required": ["email", "password"],
+        "required": [
+          "email",
+          "password"
+        ],
         "properties": {
           "email": {
             "type": "string",
@@ -1591,7 +2375,10 @@
           },
           "paymentStatus": {
             "type": "string",
-            "enum": ["pending", "paid"],
+            "enum": [
+              "pending",
+              "paid"
+            ],
             "description": "The current payment status of the order."
           }
         }
@@ -1603,13 +2390,20 @@
           },
           {
             "type": "object",
-            "required": ["items"],
+            "required": [
+              "items"
+            ],
             "properties": {
               "items": {
                 "type": "array",
                 "items": {
                   "type": "object",
-                  "required": ["productId", "name", "quantity", "unitPriceCents"],
+                  "required": [
+                    "productId",
+                    "name",
+                    "quantity",
+                    "unitPriceCents"
+                  ],
                   "properties": {
                     "productId": {
                       "type": "integer",
@@ -1672,6 +2466,202 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483647
+          }
+        }
+      },
+      "AdminProduct": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Product"
+          },
+          {
+            "type": "object",
+            "required": [
+              "active"
+            ],
+            "properties": {
+              "active": {
+                "type": "boolean"
+              }
+            }
+          }
+        ]
+      },
+      "EditProductInput": {
+        "type": "object",
+        "required": [
+          "sku",
+          "name",
+          "priceCents",
+          "active"
+        ],
+        "properties": {
+          "sku": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Non-empty SKU after trimming. Must be unique."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Non-empty product name after trimming."
+          },
+          "priceCents": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500,
+            "default": "",
+            "description": "Maximum length applies after trimming."
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "phones",
+              "audio",
+              "wearables",
+              "other"
+            ],
+            "default": "other"
+          },
+          "imageUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2048,
+            "pattern": "^/images/[^\\s?#]+$",
+            "default": null,
+            "description": "A local path under /images/, or null. String validation applies after trimming."
+          },
+          "active": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Profile": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/UserProfile"
+          },
+          {
+            "type": "object",
+            "required": [
+              "displayName"
+            ],
+            "properties": {
+              "displayName": {
+                "type": "string",
+                "maxLength": 100
+              }
+            }
+          }
+        ]
+      },
+      "UpdateProfileInput": {
+        "type": "object",
+        "required": [
+          "email",
+          "displayName"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "description": "Trimmed and lowercased before storage."
+          },
+          "displayName": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "description": "Only email and displayName can be changed. Supplied IDs and roles are ignored."
+      },
+      "Wishlist": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        }
+      },
+      "WishlistDetails": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Wishlist"
+          },
+          {
+            "type": "object",
+            "required": [
+              "items"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AdminProduct"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "Cart": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "product",
+                "quantity"
+              ],
+              "properties": {
+                "product": {
+                  "$ref": "#/components/schemas/Product"
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                }
+              }
+            }
+          }
+        }
+      },
+      "SaveCartInput": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 20,
+            "description": "Distinct product IDs. Prices are always read from the database; inactive products remain in the bag with zero available stock.",
+            "items": {
+              "$ref": "#/components/schemas/OrderItemInput"
+            }
           }
         }
       }

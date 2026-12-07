@@ -3,6 +3,8 @@ import type { Pool } from 'pg';
 import { paymentEventSchema } from './payments.schema.js';
 import { processPaymentEvent } from './payments.service.js';
 import { PaymentEventConflict } from './payments.errors.js';
+import { confirmSimulatedPayment, PaymentProviderUnavailable } from '../../integrations/payments/payment-provider.js';
+import { simulatedPaymentProvider } from '../../integrations/payments/simulated-payment-provider.js';
 
 export function createPaymentsController(db: Pool) {
   const simulate: RequestHandler = async (request, response) => {
@@ -14,8 +16,12 @@ export function createPaymentsController(db: Pool) {
     }
 
     try {
-      await processPaymentEvent(db, parsed.data.eventId, parsed.data.orderId);
+      const confirmed = await confirmSimulatedPayment(simulatedPaymentProvider, parsed.data);
+      await processPaymentEvent(db, confirmed.eventId, confirmed.orderId);
     } catch (error) {
+      if (error instanceof PaymentProviderUnavailable) {
+        response.status(503).json({ error: error.message }); return;
+      }
       if (error instanceof PaymentEventConflict) {
         response.status(409).json({ error: error.message });
         return;

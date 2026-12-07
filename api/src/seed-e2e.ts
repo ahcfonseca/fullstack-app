@@ -23,7 +23,7 @@ try {
     await client.query('BEGIN');
 
     await client.query(
-      `TRUNCATE TABLE registration_attempts, login_origin_attempts, payment_events, idempotency_keys, login_attempts, sessions,
+      `TRUNCATE TABLE cart_items, carts, wishlist_items, wishlists, registration_attempts, login_origin_attempts, payment_events, idempotency_keys, login_attempts, sessions,
          order_items, orders, products, users RESTART IDENTITY`,
     );
 
@@ -31,6 +31,10 @@ try {
       `INSERT INTO users (email, password_hash, role)
        VALUES ($1, $2, $3)`,
       ['customer@example.com', passwordHash, 'customer'],
+    );
+    await client.query(
+      'INSERT INTO users (email, password_hash, role) VALUES ($1,$2,$3)',
+      ['admin@example.com', passwordHash, 'admin'],
     );
 
     await client.query(

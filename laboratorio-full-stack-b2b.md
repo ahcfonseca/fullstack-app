@@ -423,6 +423,16 @@ Centralize configuração, tratamento de erros e preparação do banco de testes
 
 ## Lição 9 — Expandir o ecommerce e suas telas
 
+**Implementação concluída em 07/12/2026.** Administração de produtos com
+edição/desativação e ajuste de estoque; cadastro e edição do próprio perfil;
+listas de desejos com propriedade e deduplicação; carrinho persistente;
+histórico e detalhes de pedidos; contrato do pagamento simulado. As telas
+incluem estados de carregamento, vazio, erro e sucesso. Consulte `SETUP.md`
+para as rotas, migration e procedimentos de validação/publicação.
+Por decisão do projeto, o pagamento continua exclusivamente simulado; não
+integraremos provedor real. As transições avançadas do ciclo de vida do pedido,
+reservas, cancelamento e processamento assíncrono permanecem na lição 13.
+
 **Conceito.** Cada funcionalidade nova precisa de persistência, regras, autorização, contrato HTTP e interface. Implemente uma funcionalidade por vez, começando pelo teste do comportamento esperado.
 
 1. **Gestão de produtos.** Proteja o cadastro existente para admins. Adicione edição e desativação de produtos, preservando o histórico dos pedidos. Crie no frontend uma área administrativa com listagem, formulário e mensagens de validação.

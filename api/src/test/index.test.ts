@@ -6,3 +6,5 @@ import '../modules/users/users.test.js';
 import '../modules/orders/orders.test.js';
 import '../modules/payments/payments.test.js';
 import '../app.test.js';
+import '../integrations/payments/payment-provider.test.js';
+import '../modules/ecommerce.test.js';

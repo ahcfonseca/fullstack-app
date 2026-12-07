@@ -16,7 +16,7 @@ export async function listProducts(
        price_cents AS "priceCents",
        image_url AS "imageUrl", stock
      FROM products
-     WHERE name ILIKE $3
+     WHERE active AND name ILIKE $3
      ORDER BY id
      LIMIT $1 OFFSET $2`,
     [input.limit, input.offset, `%${input.query.trim()}%`],

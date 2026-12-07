@@ -4,15 +4,17 @@ import { productsResponseSchema } from '@/features/products/product.schema';
 import type { ProductsResponse } from '@/features/products/product';
 import { createApiHeaders } from './headers';
 
-export async function getProducts(): Promise<ProductsResponse> {
+export async function getProducts(query = ''): Promise<ProductsResponse> {
     const apiUrl = process.env.API_URL;
 
     if (!apiUrl) {
         throw new Error('API_URL is missing.');
     }
 
+    const url = new URL('/products', apiUrl);
+    if (query) { url.searchParams.set('q', query); url.searchParams.set('limit', '50'); }
     const response = await fetch(
-        new URL('/products', apiUrl),
+        url,
         {
             headers: createApiHeaders(),
             cache: 'no-store',

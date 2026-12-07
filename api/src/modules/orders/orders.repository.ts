@@ -1,6 +1,10 @@
 import type { Pool, PoolClient } from 'pg';
 import type { PricedOrderItem } from './orders.types.js';
 
+export async function clearPurchasedCart(client: PoolClient, customerId: number) {
+  await client.query('DELETE FROM cart_items WHERE customer_id=$1', [customerId]);
+}
+
 type CustomerOrder = {
   id: number;
   totalCents: number;
@@ -88,7 +92,7 @@ export async function deductProductStock(
   const result = await client.query<{ price_cents: number }>(
     `UPDATE products
      SET stock = stock - $2
-     WHERE id = $1 AND stock >= $2
+     WHERE id = $1 AND active AND stock >= $2
      RETURNING price_cents`,
     [productId, quantity],
   );

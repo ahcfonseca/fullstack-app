@@ -25,6 +25,7 @@ export function CheckoutForm() {
         clearCart,
         setCheckoutLocked,
         getCheckoutKey,
+        flushCart,
     } = useCart();
 
     async function handleCheckout(
@@ -41,6 +42,7 @@ export function CheckoutForm() {
         setCheckoutLocked(true);
 
         try {
+            await flushCart();
             formData.set('idempotencyKey', getCheckoutKey());
 
             const result = await checkoutAction(previousState, formData);

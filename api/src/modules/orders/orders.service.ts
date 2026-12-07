@@ -4,6 +4,7 @@ import type { OrderItem, PricedOrderItem } from './orders.types.js';
 import { IdempotencyConflict, StockUnavailable } from './orders.errors.js';
 import {
     claimIdempotencyKey,
+    clearPurchasedCart,
     deductProductStock,
     findOrderByIdempotencyKey,
     insertOrder,
@@ -110,6 +111,7 @@ export async function createOrder(
             );
         }
 
+        await clearPurchasedCart(client, customerId);
         await client.query('COMMIT');
 
         return order;

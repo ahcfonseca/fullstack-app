@@ -1,4 +1,8 @@
 import express from 'express';
+import { createAdminProductsRouter } from './modules/products/admin-products.routes.js';
+import { createProfileRouter } from './modules/users/profile.routes.js';
+import { createWishlistsRouter } from './modules/wishlists/wishlists.routes.js';
+import { createCartsRouter } from './modules/carts/carts.routes.js';
 import { createDatabasePool } from './database/pool.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { requireInternalApiKey } from './middleware/internal-api.js';
@@ -32,6 +36,10 @@ export function buildApp(databaseUrl: string, options: AppOptions = {}) {
 
   app.use(createHealthRouter(db));
   app.use(createProductsRouter(db));
+  app.use(createAdminProductsRouter(db));
+  app.use(createProfileRouter(db));
+  app.use(createWishlistsRouter(db));
+  app.use(createCartsRouter(db));
   app.use(createOrdersRouter(db));
   app.use(createAuthRouter(db, {
     requireLoginOrigin: Boolean(options.internalApiKey),

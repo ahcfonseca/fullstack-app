@@ -12,7 +12,7 @@ export async function resetTestDatabase() {
 
     try {
         await db.query(
-            'TRUNCATE TABLE registration_attempts, login_origin_attempts, payment_events, idempotency_keys, login_attempts, sessions, order_items, orders, products, users RESTART IDENTITY',
+            'TRUNCATE TABLE cart_items, carts, wishlist_items, wishlists, registration_attempts, login_origin_attempts, payment_events, idempotency_keys, login_attempts, sessions, order_items, orders, products, users RESTART IDENTITY',
         );
         const passwordHash = await argon2.hash('TestPassword123!', {
             type: argon2.argon2id,

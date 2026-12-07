@@ -15,6 +15,7 @@ export function CartContent() {
         removeItem,
         updateQuantity,
         checkoutLocked,
+        persistenceStatus,
     } = useCart();
 
     const subtotalCents = items.reduce(
@@ -29,6 +30,9 @@ export function CartContent() {
 
     return (
         <div className={styles.content}>
+            {persistenceStatus === 'saving' && <p role="status">Saving your bag...</p>}
+            {persistenceStatus === 'saved' && <p role="status">Bag saved to your account.</p>}
+            {persistenceStatus === 'error' && <p role="alert">Unable to sync your bag. Your changes are available in this tab.</p>}
             <ul className={styles.list}>
                 {items.map(({ product, quantity }) => (
                     <li key={product.id} className={styles.item}>
