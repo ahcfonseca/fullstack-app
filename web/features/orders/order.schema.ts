@@ -4,6 +4,7 @@ export const orderSchema = z.object({
     id: z.number().int().positive(),
     totalCents: z.number().int().positive(),
     createdAt: z.iso.datetime(),
+    paymentStatus: z.enum(['pending', 'paid']),
 });
 
 export const ordersResponseSchema = z.object({

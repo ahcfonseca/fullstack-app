@@ -940,6 +940,7 @@
                   "id": 42,
                   "totalCents": 49800,
                   "createdAt": "2026-12-01T12:00:00.000Z",
+                  "paymentStatus": "pending",
                   "items": [
                     {
                       "productId": 1,
@@ -1425,7 +1426,8 @@
         "required": [
           "id",
           "totalCents",
-          "createdAt"
+          "createdAt",
+          "paymentStatus"
         ],
         "properties": {
           "id": {
@@ -1441,6 +1443,11 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "paymentStatus": {
+            "type": "string",
+            "enum": ["pending", "paid"],
+            "description": "The current payment status of the order."
           }
         }
       },

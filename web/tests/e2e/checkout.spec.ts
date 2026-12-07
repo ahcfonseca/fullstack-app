@@ -62,6 +62,7 @@ test('signs in, places an order, and views its details from history', async ({ p
   const orderCard = page.getByRole('listitem').filter({
     has: page.getByRole('heading', { name: orderLabel, exact: true }),
   });
+  await expect(orderCard.getByText('Payment: Pending', { exact: true })).toBeVisible();
   await orderCard.getByRole('link', { name: /View order/ }).click();
 
   await expect(page).toHaveURL(`/orders/${orderId}`);
@@ -74,6 +75,7 @@ test('signs in, places an order, and views its details from history', async ({ p
     exact: true,
   })).toBeVisible();
   await expect(page.getByText('Quantity: 1', { exact: true })).toBeVisible();
+  await expect(page.getByText('Payment: Pending', { exact: true })).toBeVisible();
   await expect(page.getByText('Unit price: $25.00', { exact: true })).toBeVisible();
   await expect(page.getByText('Subtotal: $25.00', { exact: true })).toBeVisible();
   await expect(page.getByText('Total: $25.00', { exact: true })).toBeVisible();

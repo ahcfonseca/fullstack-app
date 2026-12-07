@@ -36,11 +36,13 @@ describe('Orders', { concurrency: false }, () => {
               id: result.rows[2].id,
               totalCents: 3000,
               createdAt: '2026-01-03T10:00:00.000Z',
+              paymentStatus: 'pending',
           },
           {
               id: result.rows[0].id,
               totalCents: 1500,
               createdAt: '2026-01-01T10:00:00.000Z',
+              paymentStatus: 'pending',
           },
       ]);
   });
@@ -87,6 +89,7 @@ describe('Orders', { concurrency: false }, () => {
               id: result.rows[1].id,
               totalCents: 2000,
               createdAt: '2026-02-02T10:00:00.000Z',
+              paymentStatus: 'pending',
           },
       ]);
       assert.equal(response.body.hasMore, true);
@@ -348,6 +351,79 @@ describe('Orders', { concurrency: false }, () => {
       assert.equal(response.status, 200);
       assert.equal(response.body.id, created.body.id);
       assert.equal(response.body.totalCents, created.body.totalCents);
+  });
+
+  test('shows a new order as pending in history and details', async (t) => {
+      const { app, close } = buildApp(process.env.DATABASE_URL!);
+      t.after(close);
+
+      const token = await login(app);
+      const created = await request(app)
+          .post('/orders')
+          .set('Authorization', `Bearer ${token}`)
+          .send({ items: [{ productId: 2, quantity: 1 }] });
+
+      assert.equal(created.status, 201);
+
+      const details = await request(app)
+          .get(`/orders/${created.body.id}`)
+          .set('Authorization', `Bearer ${token}`);
+      const history = await request(app)
+          .get('/orders')
+          .set('Authorization', `Bearer ${token}`);
+
+      assert.equal(details.status, 200);
+      assert.equal(history.status, 200);
+      assert.equal(details.body.paymentStatus, 'pending');
+
+      const order = history.body.items.find(
+          (item: { id: number }) => item.id === created.body.id,
+      );
+
+      assert.ok(order, 'The new order must appear in the customer history.');
+      assert.equal(order.paymentStatus, 'pending');
+  });
+
+  test('shows an order as paid in history and details after payment confirmation', async (t) => {
+      const { app, close } = buildApp(process.env.DATABASE_URL!);
+      t.after(close);
+
+      const token = await login(app);
+      const adminToken = await login(app, 'admin@example.com');
+      const created = await request(app)
+          .post('/orders')
+          .set('Authorization', `Bearer ${token}`)
+          .send({ items: [{ productId: 2, quantity: 1 }] });
+
+      assert.equal(created.status, 201);
+
+      const payment = await request(app)
+          .post('/payments/simulate')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({
+              eventId: `order-history-paid-${created.body.id}`,
+              orderId: created.body.id,
+          });
+
+      assert.equal(payment.status, 204);
+
+      const details = await request(app)
+          .get(`/orders/${created.body.id}`)
+          .set('Authorization', `Bearer ${token}`);
+      const history = await request(app)
+          .get('/orders')
+          .set('Authorization', `Bearer ${token}`);
+
+      assert.equal(details.status, 200);
+      assert.equal(history.status, 200);
+      assert.equal(details.body.paymentStatus, 'paid');
+
+      const order = history.body.items.find(
+          (item: { id: number }) => item.id === created.body.id,
+      );
+
+      assert.ok(order, 'The paid order must appear in the customer history.');
+      assert.equal(order.paymentStatus, 'paid');
   });
 
   test('returns order items with the unit price recorded at purchase', async (t) => {

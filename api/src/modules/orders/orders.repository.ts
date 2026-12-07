@@ -5,6 +5,7 @@ type CustomerOrder = {
   id: number;
   totalCents: number;
   createdAt: Date;
+  paymentStatus: 'pending' | 'paid';
 };
 
 export async function findCustomerOrderById(
@@ -13,7 +14,11 @@ export async function findCustomerOrderById(
   customerId: number,
 ): Promise<CustomerOrder | undefined> {
   const result = await db.query<CustomerOrder>(
-    `SELECT id, total_cents AS "totalCents", created_at AS "createdAt"
+    `SELECT
+    id,
+    total_cents AS "totalCents",
+    created_at AS "createdAt",
+    payment_status AS "paymentStatus"
      FROM orders
      WHERE id = $1 AND customer_id = $2`,
     [orderId, customerId],
@@ -126,7 +131,11 @@ export async function listCustomerOrders(
   offset = 0,
 ): Promise<CustomerOrder[]> {
   const result = await db.query<CustomerOrder>(
-    `SELECT id, total_cents AS "totalCents", created_at AS "createdAt"
+    `SELECT
+    id,
+    total_cents AS "totalCents",
+    created_at AS "createdAt",
+    payment_status AS "paymentStatus"
      FROM orders
      WHERE customer_id = $1
      ORDER BY created_at DESC, id DESC

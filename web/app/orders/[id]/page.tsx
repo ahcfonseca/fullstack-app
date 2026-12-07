@@ -60,10 +60,16 @@ export default async function OrderPage({ params }: OrderPageProps) {
 
                 <h1 className={styles.title}>Order #{order.id}</h1>
 
+                <p>
+                    Payment:{' '}
+                    {order.paymentStatus === 'paid' ? 'Paid' : 'Pending'}
+                </p>
+
                 <ul className={styles.list}>
                     {order.items.map((item) => (
                         <li key={item.productId} className={styles.order}>
                             <h2>{item.name}</h2>
+
                             <p>Quantity: {item.quantity}</p>
                             <p>
                                 Unit price:{' '}
