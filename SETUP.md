@@ -142,3 +142,68 @@ e `npm.cmd run build` na API; `npm.cmd run lint`, `npm.cmd run build` e
 `npm.cmd run test:e2e` no frontend. Os testes de expansão ficam em
 `api/src/modules/ecommerce.test.ts` e os do adaptador em
 `api/src/integrations/payments/payment-provider.test.ts`.
+
+## Observabilidade local — lição 10 em andamento
+
+O profile `observability` do Compose publica somente em `127.0.0.1`:
+Prometheus em `9090`, Grafana em `3003` e OpenTelemetry Collector em `4318`
+(OTLP HTTP). A fonte Prometheus é provisionada por arquivo. O dashboard criado
+pela interface fica no volume `grafana-data`; a finalização dos painéis foi
+adiada durante o exercício.
+
+O Collector recebe traces, limita memória, agrupa em lotes, escreve um resumo
+com o exportador `debug` e encaminha os spans ao Tempo por OTLP gRPC na rede
+interna do Compose. O Tempo 2.x monolítico usa o volume `tempo-data`, com WAL,
+blocos locais e retenção de 24 horas. `tempo-init` prepara somente o proprietário
+da raiz desse volume antes de iniciar o Tempo como usuário `10001`.
+A API HTTP do Tempo e a porta OTLP gRPC não são publicadas no host.
+Para iniciar ou atualizar essa stack, na raiz:
+
+```powershell
+docker compose --profile observability up -d --force-recreate tempo otel-collector grafana
+```
+
+Pare a API anterior para liberar a porta `3001`. Na pasta `api`, execute:
+
+```powershell
+npm.cmd run dev:trace
+```
+
+Em outro terminal, na raiz:
+
+```powershell
+curl.exe -s -o NUL http://127.0.0.1:3001/products
+docker compose logs --tail=30 otel-collector
+```
+
+Aguarde até dez segundos para os lotes. O Collector deve indicar spans recebidos.
+Se a chave interna estiver configurada localmente, navegue pelo frontend, que
+já envia a chave pelo servidor, em vez de usar curl sem autenticação.
+
+Abra `http://localhost:3003`, entre no Grafana e use **Explore → Tempo**.
+Selecione os últimos 15 minutos e execute a consulta TraceQL:
+
+```traceql
+{ resource.service.name = "techstore-api" }
+```
+
+Gere novas chamadas de `/products` após iniciar o Tempo. Os lotes anteriormente
+enviados somente ao exportador `debug` não foram armazenados. Ao abrir um trace,
+confira a operação HTTP e seus spans de Express/PostgreSQL. A persistência do
+Grafana e do Tempo usa volumes distintos. Não use `docker compose down -v` para
+reiniciar a stack: esse comando também remove os volumes dos dados locais.
+
+`dev:trace` carrega o hook ESM, o suporte TypeScript e o SDK antes de importar
+o servidor. Instrumenta HTTP, Express e PostgreSQL, excluindo `/metrics` dos
+traces. O SDK envia lotes pendentes ao encerrar. Esse ponto de entrada é local
+e recusa execução em produção ou na Vercel. `npm.cmd run dev` continua sem
+inicializar tracing.
+
+O exportador seguro preserva IDs, parentesco e duração, restringe atributos e
+metadados e remove detalhes de exceções e nomes arbitrários. Não são exportados
+corpos, cookies, cabeçalhos de autenticação, URLs completas ou texto SQL.
+
+`api/src/observability/tracing.integration.test.ts` verifica HTTP → PostgreSQL
+→ OTLP com um receptor temporário e `b2b_test`, sem containers de observabilidade.
+Continuam pendentes: tracing do Next.js, correlação nos logs, amostragem e
+exercícios de incidentes.

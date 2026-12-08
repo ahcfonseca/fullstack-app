@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler } from 'express';
+import { writeLog } from '../observability/logger.js';
 
 export const errorHandler: ErrorRequestHandler = (
     error: unknown,
@@ -32,15 +33,12 @@ export const errorHandler: ErrorRequestHandler = (
         return;
     }
 
-    console.error(JSON.stringify({
-        timestamp: new Date().toISOString(),
-        level: 'error',
-        event: 'request_failed',
+    writeLog('error', 'request_failed', {
         requestId: response.locals.requestId,
         method: request.method,
         route: request.route?.path ?? 'unmatched',
         status: 500,
-    }));
+    });
 
     response.status(500).json({
         error: 'Internal server error.',

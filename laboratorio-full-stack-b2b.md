@@ -448,6 +448,12 @@ Organize o frontend por funcionalidades, extraindo componentes, chamadas à API 
 
 ## Lição 10 — Observabilidade: logs, métricas, traces e alertas
 
+**Reorganização em 08/12/2026.** A base local está implementada: logs
+estruturados e correlacionados, métricas HTTP e do pool, tracing da API e do
+PostgreSQL, Collector, Prometheus, Tempo e Grafana. Por decisão do aluno, as
+pendências serão retomadas depois da lição 14, antes da revisão final. Seguimos
+agora para a lição 11; esta lição ainda não está integralmente concluída.
+
 **Conceito.** Use os sinais da aplicação para entender o comportamento de uma compra e diagnosticar falhas. Aprofunde os health checks e logs introduzidos na lição 7, acompanhando o caminho entre Next.js, Express, PostgreSQL e pagamento simulado.
 
 1. **Logs estruturados.** Registre eventos em JSON com timestamp, nível, serviço, ambiente, método HTTP, rota, status e duração. Correlacione os eventos com `requestId` e, quando disponível, `traceId`. Registre erros inesperados no tratamento centralizado e eventos de negócio relevantes, como criação de pedido e conflito de estoque. Use mensagens e campos em inglês. Exclua senhas, tokens, cookies, cabeçalhos de autenticação e dados pessoais desnecessários; evite registrar corpos completos das requisições.
@@ -507,6 +513,26 @@ Organize o frontend por funcionalidades, extraindo componentes, chamadas à API 
 5. Documente inicialização, deploy, diagnóstico, rotação de segredos, restauração e resposta a incidentes. Registre decisões arquiteturais relevantes e limites conhecidos da aplicação de estudo.
 
 **Verifique.** Recrie o ambiente seguindo a documentação, restaure um backup, execute os testes de fumaça e demonstre um deploy com migrations. Registre resultados do teste de carga e uma melhoria medida. Use métricas e traces para explicar o gargalo encontrado.
+
+## Retomada da observabilidade — depois da lição 14
+
+Concluir as pendências da lição 10 usando os fluxos finais da aplicação:
+
+1. Instrumentar o servidor Next.js e propagar o contexto para formar o trace
+   completo frontend → API → PostgreSQL.
+2. Adicionar spans de negócio para checkout e pagamento simulado, além de
+   métricas dos resultados do checkout que distingam conflitos esperados de
+   falhas operacionais.
+3. Configurar e verificar a amostragem dos traces por ambiente.
+4. Finalizar os dashboards adiados, incluindo erros, resultados do checkout e
+   estado do pool.
+5. Definir objetivos de disponibilidade/latência, alertas com volume mínimo e
+   procedimentos de investigação.
+6. Executar um incidente controlado com atraso/falha no simulador ou
+   indisponibilidade do banco de exercício, localizar a causa na telemetria e
+   confirmar a recuperação.
+7. Documentar a configuração e os limites de observabilidade de produção antes
+   de considerar o monitoramento operacional concluído.
 
 ## Revisão final
 

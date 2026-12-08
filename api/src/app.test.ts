@@ -167,10 +167,24 @@ describe('HTTP infrastructure', { concurrency: false }, () => {
       const { app, close } = buildApp(databaseUrl.toString());
       t.after(close);
 
+      const log = t.mock.method(console, 'error', () => {});
       const readiness = await request(app).get('/ready');
 
       assert.equal(readiness.status, 503);
       assert.deepEqual(readiness.body, { status: 'not_ready' });
+      assert.equal(log.mock.calls.length, 1);
+
+      const message = log.mock.calls[0].arguments[0];
+      const entry = JSON.parse(message);
+
+      assert.equal(entry.event, 'database_not_ready');
+      assert.equal(entry.level, 'error');
+      assert.equal(entry.service, 'api');
+      assert.equal(entry.environment, process.env.NODE_ENV ?? 'development');
+      assert.equal(entry.requestId, readiness.headers['x-request-id']);
+      assert.equal(typeof entry.errorCode, 'string');
+      assert.ok(!message.includes(databaseUrl.toString()));
+      assert.ok(!message.includes(databaseUrl.pathname.slice(1)));
 
       const health = await request(app).get('/health');
 
@@ -308,6 +322,23 @@ describe('HTTP infrastructure', { concurrency: false }, () => {
       assert.ok(!message.includes('sensitive-access-token'));
   });
 
+  test('identifies the service and environment in request logs', async (t) => {
+      const { app, close } = buildApp(process.env.DATABASE_URL!);
+      t.after(close);
+
+      const log = t.mock.method(console, 'info', () => {});
+      const response = await request(app).get('/health');
+
+      assert.equal(response.status, 200);
+      assert.equal(log.mock.calls.length, 1);
+
+      const entry = JSON.parse(log.mock.calls[0].arguments[0]);
+
+      assert.equal(entry.service, 'api');
+      assert.equal(entry.environment, process.env.NODE_ENV ?? 'development');
+      assert.equal(entry.requestId, response.headers['x-request-id']);
+  });
+
   test('logs route patterns instead of resource IDs', async (t) => {
       const { app, close } = buildApp(process.env.DATABASE_URL!);
       t.after(close);
@@ -354,6 +385,8 @@ describe('HTTP infrastructure', { concurrency: false }, () => {
 
       assert.equal(entry.level, 'error');
       assert.equal(entry.event, 'request_failed');
+      assert.equal(entry.service, 'api');
+      assert.equal(entry.environment, process.env.NODE_ENV ?? 'development');
       assert.equal(entry.requestId, response.headers['x-request-id']);
       assert.equal(entry.method, 'GET');
       assert.equal(entry.route, '/products');
@@ -364,6 +397,177 @@ describe('HTTP infrastructure', { concurrency: false }, () => {
       assert.ok(!message.includes('sensitive-access-token'));
       assert.ok(!message.includes(databaseUrl.toString()));
       assert.ok(!message.includes(databaseUrl.pathname.slice(1)));
+  });
+
+  test('exposes a request counter with method, route, and status labels locally', async (t) => {
+      const { app, close } = buildApp(process.env.DATABASE_URL!);
+      t.after(close);
+
+      const health = await request(app).get('/health');
+      assert.equal(health.status, 200);
+
+      const response = await request(app).get('/metrics');
+
+      assert.equal(response.status, 200);
+      assert.match(response.headers['content-type'], /text\/plain|application\/openmetrics-text/);
+
+      const counter = response.text.split('\n').find((line) =>
+          line.startsWith('http_requests_total{') &&
+          line.includes('method="GET"') &&
+          line.includes('route="/health"') &&
+          line.includes('status="200"'),
+      );
+
+      assert.ok(counter, 'The health request must appear in the request counter.');
+      assert.match(counter, /\s1$/);
+  });
+
+  test('records completed request durations in a histogram measured in seconds', async (t) => {
+      const { app, close } = buildApp(process.env.DATABASE_URL!);
+      t.after(close);
+
+      assert.equal((await request(app).get('/health')).status, 200);
+      const response = await request(app).get('/metrics');
+      assert.equal(response.status, 200);
+
+      const lines = response.text.split('\n');
+      const matchesHealth = (line: string) =>
+          line.includes('method="GET"') &&
+          line.includes('route="/health"') &&
+          line.includes('status="200"');
+      const count = lines.find((line) =>
+          line.startsWith('http_request_duration_seconds_count{') && matchesHealth(line),
+      );
+      const sum = lines.find((line) =>
+          line.startsWith('http_request_duration_seconds_sum{') && matchesHealth(line),
+      );
+      const infiniteBucket = lines.find((line) =>
+          line.startsWith('http_request_duration_seconds_bucket{') &&
+          matchesHealth(line) && line.includes('le="+Inf"'),
+      );
+
+      assert.ok(count, 'The histogram must count the completed request.');
+      assert.ok(sum, 'The histogram must expose its total duration.');
+      assert.ok(infiniteBucket, 'The infinite bucket must include every observation.');
+      assert.match(count, /\s1$/);
+      assert.match(infiniteBucket, /\s1$/);
+
+      const duration = Number(sum.slice(sum.lastIndexOf(' ') + 1));
+      assert.ok(Number.isFinite(duration));
+      assert.ok(duration >= 0);
+  });
+
+  test('uses route patterns without credentials or query values in metrics', async (t) => {
+      const { app, close } = buildApp(process.env.DATABASE_URL!);
+      t.after(close);
+
+      const response = await request(app)
+          .get('/orders/987654321?token=sensitive-metrics-query')
+          .set('Authorization', 'Bearer sensitive-metrics-token');
+      assert.equal(response.status, 401);
+
+      const metrics = await request(app).get('/metrics');
+      assert.equal(metrics.status, 200);
+      assert.ok(metrics.text.includes('route="/orders/:id"'));
+      assert.ok(metrics.text.includes('status="401"'));
+      assert.ok(!metrics.text.includes('987654321'));
+      assert.ok(!metrics.text.includes('sensitive-metrics-query'));
+      assert.ok(!metrics.text.includes('sensitive-metrics-token'));
+  });
+
+  test('does not count metrics collection as application traffic', async (t) => {
+      const { app, close } = buildApp(process.env.DATABASE_URL!);
+      t.after(close);
+
+      assert.equal((await request(app).get('/health')).status, 200);
+      assert.equal((await request(app).get('/metrics')).status, 200);
+      const response = await request(app).get('/metrics');
+
+      assert.equal(response.status, 200);
+      assert.ok(!response.text.includes('route="/metrics"'));
+
+      const counter = response.text.split('\n').find((line) =>
+          line.startsWith('http_requests_total{') && line.includes('route="/health"'),
+      );
+      const count = response.text.split('\n').find((line) =>
+          line.startsWith('http_request_duration_seconds_count{') && line.includes('route="/health"'),
+      );
+
+      assert.ok(counter);
+      assert.ok(count);
+      assert.match(counter, /\s1$/);
+      assert.match(count, /\s1$/);
+  });
+
+  test('exposes database pool connections and waiting requests', async (t) => {
+      const { app, close } = buildApp(process.env.DATABASE_URL!);
+      t.after(close);
+
+      assert.equal((await request(app).get('/ready')).status, 200);
+      const response = await request(app).get('/metrics');
+      assert.equal(response.status, 200);
+
+      const lines = response.text.split('\n');
+      const idle = lines.find((line) =>
+          line.startsWith('database_pool_connections{') && line.includes('state="idle"'),
+      );
+      const active = lines.find((line) =>
+          line.startsWith('database_pool_connections{') && line.includes('state="active"'),
+      );
+      const waiting = lines.find((line) => line.startsWith('database_pool_waiting_requests '));
+
+      assert.ok(idle, 'Pool metrics must expose idle connections.');
+      assert.ok(active, 'Pool metrics must expose active connections.');
+      assert.ok(waiting, 'Pool metrics must expose requests waiting for a connection.');
+      assert.match(idle, /\s1$/);
+      assert.match(active, /\s0$/);
+      assert.match(waiting, /\s0$/);
+  });
+
+  test('isolates request counters between app instances', async (t) => {
+      const first = buildApp(process.env.DATABASE_URL!);
+      t.after(first.close);
+      const second = buildApp(process.env.DATABASE_URL!);
+      t.after(second.close);
+
+      assert.equal((await request(first.app).get('/health')).status, 200);
+      assert.equal((await request(first.app).get('/health')).status, 200);
+      assert.equal((await request(second.app).get('/health')).status, 200);
+
+      for (const [app, expectedCount] of [[first.app, 2], [second.app, 1]] as const) {
+          const response = await request(app).get('/metrics');
+          assert.equal(response.status, 200);
+          const counter = response.text.split('\n').find((line) =>
+              line.startsWith('http_requests_total{') &&
+              line.includes('method="GET"') &&
+              line.includes('route="/health"') &&
+              line.includes('status="200"'),
+          );
+          assert.ok(counter);
+          assert.equal(Number(counter.slice(counter.lastIndexOf(' ') + 1)), expectedCount);
+      }
+  });
+
+  test('does not expose metrics in production', async (t) => {
+      const previousNodeEnv = process.env.NODE_ENV;
+      const { app, close } = (() => {
+          try {
+              process.env.NODE_ENV = 'production';
+              return buildApp(process.env.DATABASE_URL!);
+          } finally {
+              if (previousNodeEnv === undefined) {
+                  delete process.env.NODE_ENV;
+              } else {
+                  process.env.NODE_ENV = previousNodeEnv;
+              }
+          }
+      })();
+      t.after(close);
+
+      const response = await request(app).get('/metrics');
+
+      assert.equal(response.status, 404);
+      assert.ok(!response.text.includes('http_requests_total'));
   });
 
   test('reports readiness when the database is available', async (t) => {

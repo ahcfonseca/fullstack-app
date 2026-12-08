@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import type { Pool } from 'pg';
+import { writeLog } from '../../observability/logger.js';
 
 export function createHealthRouter(db: Pool) {
   const router = Router();
@@ -19,13 +20,10 @@ export function createHealthRouter(db: Pool) {
           ? error.code
           : 'UNKNOWN';
 
-      console.error(JSON.stringify({
-        timestamp: new Date().toISOString(),
-        level: 'error',
-        event: 'database_not_ready',
+      writeLog('error', 'database_not_ready', {
         requestId: response.locals.requestId,
         errorCode,
-      }));
+      });
 
       response.status(503).json({ status: 'not_ready' });
     }

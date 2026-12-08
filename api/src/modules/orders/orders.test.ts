@@ -293,6 +293,85 @@ describe('Orders', { concurrency: false }, () => {
       assert.equal(itemsResult.rows.length, 0);
   });
 
+  test('logs stock conflicts as business events correlated with the response', async (t) => {
+      const databaseUrl = process.env.DATABASE_URL!;
+      const { app, close } = buildApp(databaseUrl);
+      const db = new Pool({ connectionString: databaseUrl });
+      t.after(close);
+      t.after(() => db.end());
+
+      const token = await login(app);
+      const product = await db.query<{ id: number }>(
+          `INSERT INTO products (sku, name, price_cents, stock)
+           VALUES ($1, $2, 1000, 0) RETURNING id`,
+          ['OBSERVABILITY-STOCK-001', 'Unavailable test product'],
+      );
+      const log = t.mock.method(console, 'info', () => {});
+      const response = await request(app)
+          .post('/orders')
+          .set('Authorization', `Bearer ${token}`)
+          .send({ items: [{ productId: product.rows[0].id, quantity: 1 }] });
+
+      assert.equal(response.status, 409);
+      assert.equal(response.body.code, 'STOCK_UNAVAILABLE');
+
+      const entries = log.mock.calls.map((call) => JSON.parse(call.arguments[0]));
+      const conflicts = entries.filter((entry) => entry.event === 'order_stock_unavailable');
+
+      assert.equal(conflicts.length, 1);
+      const entry = conflicts[0];
+      assert.equal(entry.level, 'info');
+      assert.equal(entry.service, 'api');
+      assert.equal(entry.requestId, response.headers['x-request-id']);
+      assert.equal(entry.method, 'POST');
+      assert.equal(entry.route, '/orders');
+      assert.equal(entry.status, 409);
+      assert.ok(!JSON.stringify(entries).includes(token));
+  });
+
+  test('logs successful checkout and idempotent replay with their own request IDs', async (t) => {
+      const { app, close } = buildApp(process.env.DATABASE_URL!);
+      t.after(close);
+
+      const token = await login(app);
+      const log = t.mock.method(console, 'info', () => {});
+      const payload = { items: [{ productId: 2, quantity: 1 }] };
+
+      const created = await request(app)
+          .post('/orders')
+          .set('Authorization', `Bearer ${token}`)
+          .set('Idempotency-Key', 'observability-checkout-001')
+          .send(payload);
+      const replayed = await request(app)
+          .post('/orders')
+          .set('Authorization', `Bearer ${token}`)
+          .set('Idempotency-Key', 'observability-checkout-001')
+          .send(payload);
+
+      assert.equal(created.status, 201);
+      assert.equal(replayed.status, 201);
+      assert.equal(replayed.body.id, created.body.id);
+      assert.notEqual(created.headers['x-request-id'], replayed.headers['x-request-id']);
+
+      const entries = log.mock.calls.map((call) => JSON.parse(call.arguments[0]));
+      const completed = entries.filter((entry) => entry.event === 'order_checkout_completed');
+
+      assert.equal(completed.length, 2);
+      for (const [index, response] of [created, replayed].entries()) {
+          const entry = completed[index];
+          assert.equal(entry.level, 'info');
+          assert.equal(entry.service, 'api');
+          assert.equal(entry.orderId, created.body.id);
+          assert.equal(entry.requestId, response.headers['x-request-id']);
+          assert.equal(entry.method, 'POST');
+          assert.equal(entry.route, '/orders');
+          assert.equal(entry.status, 201);
+      }
+
+      assert.ok(!JSON.stringify(entries).includes(token));
+      assert.ok(!JSON.stringify(entries).includes('observability-checkout-001'));
+  });
+
   test('rejects duplicate product IDs in an order', async (t) => {
       const { app, close } = buildApp(process.env.DATABASE_URL!);
       t.after(close);

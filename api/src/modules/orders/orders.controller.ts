@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 import type { Pool } from 'pg';
+import { writeLog } from '../../observability/logger.js';
 import { IdempotencyConflict, StockUnavailable } from './orders.errors.js';
 import {
   findCustomerOrderById,
@@ -59,9 +60,24 @@ export function createOrdersController(db: Pool) {
         parsedKey.data,
       );
 
+      writeLog('info', 'order_checkout_completed', {
+        requestId: response.locals.requestId,
+        orderId: order.id,
+        method: request.method,
+        route: request.route?.path ?? 'unmatched',
+        status: 201,
+      });
+
       response.status(201).json(order);
     } catch (error) {
       if (error instanceof StockUnavailable) {
+        writeLog('info', 'order_stock_unavailable', {
+          requestId: response.locals.requestId,
+          method: request.method,
+          route: request.route?.path ?? 'unmatched',
+          status: 409,
+        });
+
         response.status(409).json({
           code: 'STOCK_UNAVAILABLE',
           error: error.message,
