@@ -205,5 +205,5 @@ corpos, cookies, cabeçalhos de autenticação, URLs completas ou texto SQL.
 
 `api/src/observability/tracing.integration.test.ts` verifica HTTP → PostgreSQL
 → OTLP com um receptor temporário e `b2b_test`, sem containers de observabilidade.
-Continuam pendentes: tracing do Next.js, correlação nos logs, amostragem e
-exercícios de incidentes.
+Os logs já incluem IDs do trace quando há span ativo. Continuam pendentes:
+tracing do Next.js, amostragem e exercícios de incidentes.

@@ -1,4 +1,4 @@
-# FORM design foundations
+# Techstore design foundations
 
 Reference: the supplied FORM desktop (1440px) and mobile (390px) storefront PNG exports. Inter is the confirmed typeface. Flat background colors were sampled from the desktop export; typography, spacing, radii and responsive interpolation are estimates from the references, not extracted Figma variables.
 
@@ -17,4 +17,4 @@ Interactive targets should be at least 44px high, including compact product acti
 
 Hover, focus, disabled and danger colors are implementation additions: the screenshots show the default storefront state only. Validate contrast and behavior in each component. No automatic dark theme is defined by these references.
 
-Next components: Button, Container, Input, Label, Alert and product-specific cards. The storefront and its image assets will be implemented separately as the lessons progress. The starter homepage still has its own template styles and is not a preview of these foundations.
+The storefront and shared UI components use these foundations. See the [design system documentation](../DESIGN-SYSTEM.md) for component contracts and the [project README](../../README.md) for backend and frontend setup.
