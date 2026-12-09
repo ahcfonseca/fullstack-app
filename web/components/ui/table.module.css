@@ -1,0 +1,28 @@
+.scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: start;
+}
+
+.table caption {
+  padding: var(--space-4);
+  text-align: start;
+  font-weight: var(--font-weight-semibold);
+}
+
+.table th, .table td {
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.table th {
+  background: var(--color-surface-muted);
+  font-weight: var(--font-weight-semibold);
+}

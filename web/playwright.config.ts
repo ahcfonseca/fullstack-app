@@ -22,7 +22,9 @@ export default defineConfig({
   webServer: [
     {
       name: 'E2E API',
-      command: `${npm} run seed:e2e && ${npm} run start:e2e`,
+      command: process.env.CI
+        ? 'node --import=tsx src/seed-e2e.ts && node --import=tsx src/server-e2e.ts'
+        : `${npm} run seed:e2e && ${npm} run start:e2e`,
       cwd: path.resolve(__dirname, '../api'),
       url: 'http://127.0.0.1:3101/health',
       env: {

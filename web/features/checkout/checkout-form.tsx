@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
+import { Feedback } from '@/components/ui/feedback';
 import { useCart } from '@/features/cart/cart-provider';
 import { useActionState } from 'react';
 import styles from './checkout-form.module.css';
@@ -108,19 +109,19 @@ export function CheckoutForm() {
             />
 
             {state.error && (
-                <p role="alert" className={styles.error}>{state.error}</p>
+                <Feedback tone="error">{state.error}</Feedback>
             )}
 
             {items.length === 0 && !state.error && (
-                <p className={styles.notice}>Add products to your bag to place an order.</p>
+                <Feedback>Add products to your bag to place an order.</Feedback>
             )}
 
             {items.length > 20 && (
-                <p role="alert" className={styles.error}>Your bag can contain up to 20 distinct products per order.</p>
+                <Feedback tone="error">Your bag can contain up to 20 distinct products per order.</Feedback>
             )}
 
             {checkoutLocked && !pending && !state.error && (
-                <p role="alert" className={styles.error}>Checkout is locked while the previous order status is being checked. Do not submit another order.</p>
+                <Feedback tone="error">Checkout is locked while the previous order status is being checked. Do not submit another order.</Feedback>
             )}
 
             <Button

@@ -2,6 +2,8 @@
 
 import { useActionState } from 'react';
 import { Button } from '@/components/ui/button';
+import { TextField } from '@/components/ui/text-field';
+import { Feedback } from '@/components/ui/feedback';
 import { loginAction, type LoginState } from './login.action';
 import styles from './login-form.module.css';
 
@@ -15,9 +17,7 @@ export function LoginForm() {
 
     return (
         <form className={styles.form} action={formAction}>
-            <div className={styles.field}>
-                <label htmlFor="login-email">Email</label>
-                <input
+                <TextField label="Email"
                     id="login-email"
                     name="email"
                     type="email"
@@ -25,11 +25,8 @@ export function LoginForm() {
                     required
                     aria-describedby={state.error ? 'login-error' : undefined}
                 />
-            </div>
 
-            <div className={styles.field}>
-                <label htmlFor="login-password">Password</label>
-                <input
+                <TextField label="Password"
                     id="login-password"
                     name="password"
                     type="password"
@@ -38,12 +35,11 @@ export function LoginForm() {
                     required
                     aria-describedby={state.error ? 'login-error' : undefined}
                 />
-            </div>
 
             {state.error && (
-                <p className={styles.error} id="login-error" role="alert">
+                <Feedback tone="error" id="login-error">
                     {state.error}
-                </p>
+                </Feedback>
             )}
 
             <Button type="submit" disabled={pending}>

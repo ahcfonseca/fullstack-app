@@ -39,20 +39,3 @@
 .order p {
     margin-block: var(--space-2);
 }
-
-.pagination {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-6);
-    margin-top: var(--space-8);
-}
-
-.pagination a {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--control-min-height);
-    color: inherit;
-    text-decoration: underline;
-    text-underline-offset: 4px;
-}

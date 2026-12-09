@@ -1,0 +1,11 @@
+.list { display: flex; gap: var(--space-2); overflow-x: auto; padding: var(--space-1); border-bottom: 1px solid var(--color-border); }
+.tab {
+  flex-shrink: 0;
+  min-height: var(--control-min-height);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-field);
+  font: inherit;
+  cursor: pointer;
+}
+.tab[aria-selected=true] { background: var(--color-primary); color: var(--color-on-primary); }
+.panel { padding-block: var(--space-6); }

@@ -1,4 +1,5 @@
 import { Container } from '@/components/layout/container';
+import { Pagination } from '@/components/ui/pagination';
 import { getCustomerOrders } from '@/lib/api/orders';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
@@ -90,21 +91,9 @@ export default async function OrdersPage({
                         ))}
                     </ul>
                 )}
-                <nav className={styles.pagination} aria-label="Order history pagination">
-                    {page > 1 && (
-                        <Link href={`/orders?page=${page - 1}`}>
-                            Previous page
-                        </Link>
-                    )}
-
-                    <span>Page {page}</span>
-
-                    {result.hasMore && page < maxPage && (
-                        <Link href={`/orders?page=${page + 1}`}>
-                            Next page
-                        </Link>
-                    )}
-                </nav>
+                <Pagination currentPage={page} label="Order history pagination"
+                    previousHref={page > 1 ? `/orders?page=${page - 1}` : undefined}
+                    nextHref={result.hasMore && page < maxPage ? `/orders?page=${page + 1}` : undefined} />
             </Container>
         </main>
     );

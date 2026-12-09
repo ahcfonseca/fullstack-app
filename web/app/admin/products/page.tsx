@@ -1,4 +1,5 @@
 import { Container } from '@/components/layout/container';
+import { Pagination } from '@/components/ui/pagination';
 import { getCurrentUser } from '@/lib/api/user';
 import Link from 'next/link';
 import { getAdminProducts } from '@/lib/api/admin-products';
@@ -38,11 +39,9 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
                     <details><summary>Edit product</summary><ProductForm product={product} /></details>
                     <details><summary>Adjust stock</summary><StockForm productId={product.id} /></details>
                 </li>)}</ul>
-                <nav className={styles.actions} aria-label="Product pagination">
-                    {page > 1 && <Link href={`/admin/products?page=${page - 1}`}>Previous page</Link>}
-                    <span>Page {page}</span>
-                    {result.hasMore && page < 1000000 && <Link href={`/admin/products?page=${page + 1}`}>Next page</Link>}
-                </nav>
+                <Pagination currentPage={page} label="Product pagination"
+                    previousHref={page > 1 ? `/admin/products?page=${page - 1}` : undefined}
+                    nextHref={result.hasMore && page < 1000000 ? `/admin/products?page=${page + 1}` : undefined} />
             </Container>
         </main>
     );

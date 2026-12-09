@@ -1,6 +1,8 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
+import { TextField } from '@/components/ui/text-field';
+import { Feedback } from '@/components/ui/feedback';
 import { useActionState } from 'react';
 import styles from './login-form.module.css';
 import { registerAction, type RegisterState } from './register.action';
@@ -15,9 +17,7 @@ export function RegisterForm() {
 
     return (
         <form className={styles.form} action={formAction}>
-            <div className={styles.field}>
-                <label htmlFor="register-email">Email</label>
-                <input
+                <TextField label="Email"
                     id="register-email"
                     name="email"
                     type="email"
@@ -26,11 +26,8 @@ export function RegisterForm() {
                     required
                     aria-describedby={state.error ? 'register-error' : undefined}
                 />
-            </div>
 
-            <div className={styles.field}>
-                <label htmlFor="register-password">Password</label>
-                <input
+                <TextField label="Password"
                     id="register-password"
                     name="password"
                     type="password"
@@ -38,21 +35,14 @@ export function RegisterForm() {
                     minLength={15}
                     maxLength={128}
                     required
-                    aria-describedby={
-                        state.error
-                            ? 'register-password-help register-error'
-                            : 'register-password-help'
-                    }
+                    description="Use between 15 and 128 characters."
+                    aria-describedby={state.error ? 'register-error' : undefined}
                 />
-                <p id="register-password-help">
-                    Use between 15 and 128 characters.
-                </p>
-            </div>
 
             {state.error && (
-                <p className={styles.error} id="register-error" role="alert">
+                <Feedback tone="error" id="register-error">
                     {state.error}
-                </p>
+                </Feedback>
             )}
 
             <Button type="submit" disabled={pending}>

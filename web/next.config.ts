@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  outputFileTracingRoot: __dirname,
   distDir: process.env.E2E_TEST === "1" ? ".next-e2e" : ".next",
   poweredByHeader: false,
   async headers() {
@@ -23,6 +24,7 @@ const nextConfig: NextConfig = {
     ];
   },
   turbopack: {
+    root: __dirname,
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],

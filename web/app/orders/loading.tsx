@@ -1,4 +1,5 @@
 import { Container } from '@/components/layout/container';
+import { LoadingState } from '@/components/ui/skeleton';
 import styles from './page.module.css';
 
 export default function OrdersLoading() {
@@ -6,7 +7,7 @@ export default function OrdersLoading() {
         <main className={styles.main}>
             <Container>
                 <h1 className={styles.title}>My orders</h1>
-                <p role="status">Loading your orders...</p>
+                <LoadingState label="Loading your orders..." />
             </Container>
         </main>
     );

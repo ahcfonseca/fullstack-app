@@ -1,2 +1,3 @@
 import { AccountLayout } from '@/features/account/account-layout';
-export default function Loading() { return <AccountLayout title="Product administration"><p role="status">Loading products...</p></AccountLayout>; }
+import { LoadingState } from '@/components/ui/skeleton';
+export default function Loading() { return <AccountLayout title="Product administration"><LoadingState label="Loading products..." /></AccountLayout>; }

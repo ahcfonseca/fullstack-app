@@ -1,0 +1,22 @@
+.skeleton {
+  display: block;
+  width: 100%;
+  height: 1.25rem;
+  border-radius: var(--radius-field);
+  background: var(--color-border);
+  animation: pulse 1.5s ease-in-out infinite alternate;
+}
+
+.loading {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 36rem;
+}
+
+@keyframes pulse {
+  to { opacity: 0.5; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+}

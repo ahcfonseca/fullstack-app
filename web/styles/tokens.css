@@ -11,6 +11,7 @@
   --color-text-inverse: #f7f8f4;
   --color-text-inverse-muted: #b7c3b7;
   --color-border: #d8ded3;
+  --color-control-border: #7a8879;
   --color-border-inverse: #3f5147;
 
   --color-primary: #17251f;
@@ -20,6 +21,11 @@
   --color-accent-hover: #c5ef60;
   --color-on-accent: #17251f;
   --color-danger: #b91c1c;
+  --color-danger-surface: #fff1f1;
+  --color-success: #245c38;
+  --color-success-surface: #edf6ee;
+  --color-overlay: #17251f99;
+  --shadow-overlay: 0 1rem 3rem #17251f26;
   --color-focus: #476c45;
   --color-focus-inverse: #d5ff70;
   --color-disabled-background: #ecefe7;
