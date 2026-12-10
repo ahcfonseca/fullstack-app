@@ -1,5 +1,6 @@
 ﻿import { SiteHeader } from "@/components/layout/site-header";
 
+import type { Metadata } from 'next';
 import { StorefrontHero } from "@/features/products/storefront-hero";
 import { Suspense } from 'react';
 import { Container } from '@/components/layout/container';
@@ -10,6 +11,29 @@ import { Journal } from "@/features/journal/journal";
 import { Newsletter } from "@/features/newsletter/newsletter";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { AccountStatus } from '@/features/auth/account-status';
+
+const title = 'Techstore — Tech for a life well lived';
+const description = 'Thoughtfully chosen tech. Beautifully designed for the way you move through life.';
+const homeUrl = 'https://fullstack-app-ogsd.vercel.app/';
+
+export const metadata: Metadata = {
+  title,
+  description,
+  alternates: { canonical: homeUrl },
+  openGraph: {
+    type: 'website',
+    url: homeUrl,
+    siteName: 'Techstore',
+    title,
+    description,
+    locale: 'en_US',
+  },
+  twitter: {
+    card: 'summary',
+    title,
+    description,
+  },
+};
 
 export default function Home() {
   return (
