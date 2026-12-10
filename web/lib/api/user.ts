@@ -1,10 +1,11 @@
 import 'server-only';
 
+import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { userSchema, type User } from '@/features/auth/user.schema';
 import { createApiHeaders } from './headers';
 
-export async function getCurrentUser(): Promise<User | null> {
+export const getCurrentUser = cache(async (): Promise<User | null> => {
     const cookieStore = await cookies();
     const token = cookieStore.get('session')?.value;
 
@@ -37,4 +38,4 @@ export async function getCurrentUser(): Promise<User | null> {
     const data: unknown = await response.json();
 
     return userSchema.parse(data);
-}
+});
