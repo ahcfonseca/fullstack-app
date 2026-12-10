@@ -542,6 +542,7 @@ Payments remain simulated. Real shipping/logistics and image uploads are not imp
 - [Setup and operational notes](SETUP.md).
 - [Design system](web/DESIGN-SYSTEM.md).
 - [Data freshness and cache policy](web/CACHING.md).
+- [Frontend performance measurements](web/PERFORMANCE.md).
 - [Visual foundations](web/styles/DESIGN-FOUNDATIONS.md).
 - [OpenAPI contract](api/openapi.json).
 - [CI pipeline](.github/workflows/ci.yml).

@@ -28,7 +28,8 @@ export function StorefrontHero({ imageSrc, imageAlt }: StorefrontHeroProps) {
           <figure className={styles.figure}>
             <div className={styles.imageViewport}>
               <div className={styles.imageCrop}>
-                <Image src={imageSrc} alt={imageAlt} fill preload
+                <Image src={imageSrc} alt={imageAlt} fill
+                  loading="eager" fetchPriority="high"
                   sizes="(max-width: 880px) calc(100vw - 40px), (max-width: 1440px) 50vw, 717px"
                   className={styles.image} />
               </div>
