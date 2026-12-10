@@ -340,6 +340,8 @@ node --env-file=.env dist/server.js
 | `npm.cmd start` | Serve an existing production build. |
 | `npm.cmd run test:e2e` | Full browser test suite. |
 | `npm.cmd run test:e2e -- tests/e2e/design-system.spec.ts` | Component catalog tests. |
+| `npm.cmd run test:visual` | Compare desktop/mobile catalog and dialog screenshots against versioned Windows references. |
+| `npm.cmd run test:visual:update` | Regenerate visual references after an intentional design change; inspect images before committing. |
 
 Use `dev` for local development. `build` followed by `start` allows production-mode rendering checks, but sign-in/registration in that mode require a trusted Vercel origin. E2E runs provide their own test configuration; a normal local `start` does not use that configuration.
 
@@ -390,6 +392,7 @@ The [CI workflow](.github/workflows/ci.yml) runs on pushes to `main` and pull re
 - **Frontend checks:** dependency installation, lint, and build.
 - **API checks:** isolated PostgreSQL, type checks, OpenAPI validation, migrations, tests, and build.
 - **Browser and design system checks:** both applications, Chromium, migrations in `b2b_e2e`, and Playwright; failure artifacts are uploaded to GitHub.
+- **Visual regression checks:** Windows and Chromium screenshot comparisons for the static component catalog, without an API or database. Reference images are committed, not regenerated in CI.
 
 ## Database
 
@@ -528,7 +531,7 @@ Seeds change the connected database directly, so data changes do not require a G
 | Accounts | Email verification, password recovery, and expanded session management. |
 | Order lifecycle | Additional order states, cancellation, expiring stock reservations, and concurrent transition handling. |
 | Background processing | Workers, transactional outbox, retry policies, deduplication, and controlled failure recovery. |
-| Frontend quality | Manual accessibility review, reviewed visual regression baselines, production performance measurements, and cache/invalidation review. |
+| Frontend quality | Remaining manual accessibility reviews, production performance measurements, and cache/invalidation review. |
 | Operations | Backup restoration, load testing, capacity limits, and deployment/recovery procedures. |
 | Observability | End-to-end Next.js/API/database traces, sampling, completed dashboards, service objectives, alerts, and incident validation. |
 

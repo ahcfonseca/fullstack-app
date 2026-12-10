@@ -1,0 +1,35 @@
+.control {
+  position: relative;
+  min-width: 0;
+}
+
+.select {
+  appearance: none;
+  padding-inline-end: var(--space-12);
+}
+
+.select option {
+  font: inherit;
+}
+
+.indicator {
+  position: absolute;
+  inset-inline-end: var(--space-4);
+  top: 50%;
+  width: 1.25rem;
+  height: 1.25rem;
+  transform: translateY(-50%);
+  pointer-events: none;
+  fill: none;
+  stroke: var(--color-text);
+  stroke-width: 1.5;
+}
+
+.control:has(:disabled) .indicator {
+  stroke: var(--color-disabled-text);
+}
+
+@media (forced-colors: active) {
+  .select { appearance: auto; }
+  .indicator { display: none; }
+}

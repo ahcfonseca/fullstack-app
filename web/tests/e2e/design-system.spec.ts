@@ -154,3 +154,12 @@ test('fits a mobile viewport and honors reduced motion', async ({ page }) => {
   await expect(field).toBeFocused();
   await expect(field).toHaveCSS('outline-style', 'solid');
 });
+
+test('preserves native select appearance in forced-colors mode', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.goto('/design-system');
+  const category = page.getByRole('combobox', { name: 'Product category', exact: true });
+  await expect(category).toHaveCSS('appearance', 'auto');
+  await category.selectOption('phones');
+  await expect(category).toHaveValue('phones');
+});

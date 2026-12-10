@@ -38,6 +38,43 @@ jobs:
       - name: Build frontend
         run: npm run build
 
+  visual:
+    name: Visual regression checks
+    runs-on: windows-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: web
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install chromium
+
+      - name: Compare visual snapshots
+        run: npm run test:visual
+
+      - name: Upload visual differences
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-test-results
+          path: web/test-results/visual/
+          retention-days: 7
+
   e2e:
     name: Browser and design system checks
     runs-on: ubuntu-latest

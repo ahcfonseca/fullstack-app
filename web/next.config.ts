@@ -2,7 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   outputFileTracingRoot: __dirname,
-  distDir: process.env.E2E_TEST === "1" ? ".next-e2e" : ".next",
+  distDir: process.env.VISUAL_TEST === "1"
+    ? ".next-visual"
+    : process.env.E2E_TEST === "1" ? ".next-e2e" : ".next",
   poweredByHeader: false,
   async headers() {
     return [

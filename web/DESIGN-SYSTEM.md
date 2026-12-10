@@ -49,9 +49,35 @@ The `Browser and design system checks` CI job runs this suite with Chromium and 
 
 Manual review still includes a screen reader, zoom, high contrast settings, and mobile/desktop keyboard journeys. Automated interaction checks alone do not establish WCAG 2.2 AA conformance.
 
-## Remaining lesson 11 work
+`tests/e2e/accessibility.spec.ts` uses `@axe-core/playwright` to scan the catalog, sign-in, and registration pages at desktop and mobile widths, plus the open example dialog. The scans include WCAG 2.0/2.1/2.2 A/AA rule tags supported by axe. Each test attaches violations and incomplete findings as JSON; incomplete findings require manual review rather than being treated as passing checks. The suite does not disable rules or exclude failing elements.
 
-- Establish reviewed visual screenshot baselines on the same OS/browser used by CI, then enable visual comparisons. Do not generate unreviewed baselines automatically in CI.
+Run these scans separately with `npm.cmd run test:e2e -- tests/e2e/accessibility.spec.ts`.
+
+## Visual regression
+
+The separate visual suite captures the static component catalog and the open dialog at 1440px and 390px widths. It starts only the frontend on port 3200 and uses `.next-visual` for its production build. No API or database is required for these unauthenticated catalog pages.
+
+```powershell
+npm.cmd run test:visual
+```
+
+Reference PNGs are versioned in `tests/visual/design-system.spec.ts-snapshots`. The baseline platform is Windows with the Chromium version supplied by the locked Playwright dependency. The `Visual regression checks` CI job also runs on Windows; rendering can still vary with OS image changes, so inspect differences before replacing references. Font loading, viewport size, locale, timezone, pixel ratio, light theme, and reduced motion are configured explicitly.
+
+Visual tests use `channel: 'chromium'` to run the full Chromium browser in its new headless mode rather than the separate headless shell. Install Chromium with `npx.cmd playwright install chromium`; an installation using only `--only-shell` is insufficient for this suite.
+
+Changing browser mode alone did not eliminate select text differences between executions. The Select component now uses CSS appearance and an SVG indicator while retaining the native control's semantics and keyboard behavior. Native appearance is restored in forced-colors mode. Screenshot preparation explicitly loads fonts for selected option text and waits for rendering frames. A delayed-font scenario compares against the same catalog reference. Pixel tolerances remain unchanged.
+
+After an intentional design change, regenerate and inspect the images before committing them:
+
+```powershell
+npm.cmd run test:visual:update
+```
+
+The regular comparison command never creates or updates baselines. CI runs comparisons only and uploads failure artifacts. A missing or changed reference must be addressed through a reviewed commit. Other operating systems need their own reviewed baselines.
+
+## Remaining frontend quality work
+
+- Complete manual screen-reader, zoom, and high-contrast reviews of critical flows.
 - Measure production Core Web Vitals and resource sizes under documented conditions before assigning performance budgets.
 - Complete the cache/invalidation and public metadata review. Private account and cart data must remain isolated between sessions.
 
