@@ -17,6 +17,7 @@ const description = 'Thoughtfully chosen tech. Beautifully designed for the way 
 const homeUrl = 'https://fullstack-app-ogsd.vercel.app/';
 
 export const metadata: Metadata = {
+  metadataBase: new URL(homeUrl),
   title,
   description,
   alternates: { canonical: homeUrl },
@@ -29,7 +30,8 @@ export const metadata: Metadata = {
     locale: 'en_US',
   },
   twitter: {
-    card: 'summary',
+    card: 'summary_large_image',
+    images: [{ url: '/opengraph-image', alt: 'Techstore — Less noise. More possibility.' }],
     title,
     description,
   },
