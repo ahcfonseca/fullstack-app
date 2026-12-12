@@ -428,7 +428,7 @@ Implemented controls include:
 - Restricted logging and trace export that avoid request bodies, passwords, tokens, and SQL text.
 - Git-ignored environment files and server-only API secrets.
 
-Email verification, password recovery, expanded session management, and further trust-boundary review are planned improvements.
+Email verification, expanded session management, and further trust-boundary review are planned improvements.
 
 The detailed contract is available in [`api/openapi.json`](api/openapi.json). The REST API uses validated pagination and distinct HTTP responses for invalid input, authentication failures, insufficient permissions, missing resources, conflicts, and service unavailability.
 
@@ -528,7 +528,7 @@ Seeds change the connected database directly, so data changes do not require a G
 
 | Area | Remaining work |
 | --- | --- |
-| Accounts | Email verification, password recovery, and expanded session management. |
+| Accounts | Email verification and expanded session management. |
 | Order lifecycle | Additional order states, cancellation, expiring stock reservations, and concurrent transition handling. |
 | Background processing | Workers, transactional outbox, retry policies, deduplication, and controlled failure recovery. |
 | Frontend quality | Remaining manual accessibility reviews, production performance measurements, and cache/invalidation review. |

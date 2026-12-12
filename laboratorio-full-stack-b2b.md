@@ -483,7 +483,7 @@ agora para a lição 11; esta lição ainda não está integralmente concluída.
 **Conceito.** Segurança é uma propriedade contínua da aplicação. Consolide os controles introduzidos nas funcionalidades e verifique as fronteiras entre navegador, Next.js, API e banco.
 
 1. Modele ameaças dos fluxos de login, checkout, administração e serviços externos. Selecione requisitos aplicáveis do OWASP ASVS e registre evidências de verificação.
-2. Implemente logout com revogação da sessão, política de expiração e encerramento de sessões. Acrescente verificação de email e recuperação de senha com tokens de uso único e prazo limitado. Invalide sessões conforme a política de mudança de senha.
+2. Implemente logout com revogação da sessão, política de expiração e encerramento de sessões. Acrescente verificação de email. A recuperação de senha foi retirada do escopo do projeto.
 3. Aplique limites de requisições e tamanho de payload, mensagens de autenticação consistentes, limites de tentativas e autorização por recurso. Proteja o cadastro de produtos para admins e teste todas as operações administrativas.
 4. Revise cookies, origem das requisições e proteção contra CSRF nos fluxos com cookies, incluindo Server Actions. Defina CORS quando houver chamadas entre origens, cabeçalhos de segurança e política de conteúdo compatíveis com o frontend. CORS não substitui autorização.
 5. Centralize erros sem retornar stack traces ou SQL ao cliente. Revise logs, dependências, segredos por ambiente e permissões mínimas do usuário do banco. Trate rotação de credenciais e dados pessoais nos procedimentos operacionais.
