@@ -531,7 +531,7 @@ Seeds change the connected database directly, so data changes do not require a G
 | Order lifecycle | Shipping, refunds, and additional fulfillment states; cancellation and optional reservation expiration are implemented. |
 | Background processing | Production worker hosting and operational monitoring; a PostgreSQL outbox/audit worker with bounded retries and replay is implemented. |
 | Frontend quality | Remaining manual accessibility reviews, production performance measurements, and cache/invalidation review. |
-| Operations | Backup restoration, load testing, capacity limits, and deployment/recovery procedures. |
+| Operations | Local backup/restore and catalog load exercises completed; deploy/recovery procedures documented. Production recovery/rollback drills and representative capacity limits remain. |
 | Observability | End-to-end Next.js/API/database traces, sampling, completed dashboards, service objectives, alerts, and incident validation. |
 
 Payments remain simulated. Real shipping/logistics and image uploads are not implemented. Editorial content and the newsletter section are visual content without an integrated publishing or subscription service.
@@ -545,4 +545,7 @@ Payments remain simulated. Real shipping/logistics and image uploads are not imp
 - [Visual foundations](web/styles/DESIGN-FOUNDATIONS.md).
 - [OpenAPI contract](api/openapi.json).
 - [Order lifecycle, reservations, and worker operations](api/ORDER-LIFECYCLE.md).
+- [Local database backup and restore](api/BACKUP-RESTORE.md).
+- [Local catalog load tests and measurements](api/LOAD-TESTING.md).
 - [CI pipeline](.github/workflows/ci.yml).
+- [Deployment, smoke checks, and recovery](DEPLOYMENT.md).
