@@ -23,6 +23,9 @@ playwright-report/
 # Logs
 *.log
 
+# Local database backups
+.backups/
+
 # Operating system files
 .DS_Store
 Thumbs.db
