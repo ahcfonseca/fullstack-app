@@ -30,7 +30,7 @@ This README is the shared entry point for backend and frontend setup, architectu
 | Accounts | Customer registration, sign-in, sign-out, sessions, and profile updates. |
 | Cart | Add/remove products, adjust quantities, synchronize with an account, and merge guest items on sign-in. |
 | Checkout | Stock validation, transactional order creation, and recovery when an order response is lost. |
-| Orders | Paginated history, order details, purchase-time prices, and payment status. |
+| Orders | Paginated history, order details, purchase-time prices, separate order/payment states, and atomic cancellation with stock restoration. |
 | Wishlists | Create/delete lists, search for products, and add/remove items. |
 | Administration | Create/edit products, deactivate/reactivate listings, and adjust stock. |
 | Design system | Semantic tokens, reusable components, a visual catalog, and interaction tests. |
@@ -428,7 +428,7 @@ Implemented controls include:
 - Restricted logging and trace export that avoid request bodies, passwords, tokens, and SQL text.
 - Git-ignored environment files and server-only API secrets.
 
-Email verification, expanded session management, and further trust-boundary review are planned improvements.
+Email verification, password recovery, and expanded session management are outside the current scope. Further trust-boundary review remains part of operational hardening.
 
 The detailed contract is available in [`api/openapi.json`](api/openapi.json). The REST API uses validated pagination and distinct HTTP responses for invalid input, authentication failures, insufficient permissions, missing resources, conflicts, and service unavailability.
 
@@ -528,9 +528,8 @@ Seeds change the connected database directly, so data changes do not require a G
 
 | Area | Remaining work |
 | --- | --- |
-| Accounts | Email verification and expanded session management. |
-| Order lifecycle | Additional order states, cancellation, expiring stock reservations, and concurrent transition handling. |
-| Background processing | Workers, transactional outbox, retry policies, deduplication, and controlled failure recovery. |
+| Order lifecycle | Shipping, refunds, and additional fulfillment states; cancellation and optional reservation expiration are implemented. |
+| Background processing | Production worker hosting and operational monitoring; a PostgreSQL outbox/audit worker with bounded retries and replay is implemented. |
 | Frontend quality | Remaining manual accessibility reviews, production performance measurements, and cache/invalidation review. |
 | Operations | Backup restoration, load testing, capacity limits, and deployment/recovery procedures. |
 | Observability | End-to-end Next.js/API/database traces, sampling, completed dashboards, service objectives, alerts, and incident validation. |
@@ -545,4 +544,5 @@ Payments remain simulated. Real shipping/logistics and image uploads are not imp
 - [Frontend performance measurements](web/PERFORMANCE.md).
 - [Visual foundations](web/styles/DESIGN-FOUNDATIONS.md).
 - [OpenAPI contract](api/openapi.json).
+- [Order lifecycle, reservations, and worker operations](api/ORDER-LIFECYCLE.md).
 - [CI pipeline](.github/workflows/ci.yml).

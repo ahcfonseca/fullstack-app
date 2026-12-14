@@ -23,6 +23,8 @@ const environmentSchema = z.object({
     HOST: z.string().trim().min(1).default('127.0.0.1'),
 
     PORT: z.coerce.number().int().min(1).max(65535).default(3001),
+    ORDER_RESERVATIONS_ENABLED: z.enum(['0', '1']).default('0')
+        .transform((value) => value === '1'),
 }).superRefine((config, context) => {
     if (
         config.NODE_ENV === 'production' &&

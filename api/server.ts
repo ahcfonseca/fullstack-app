@@ -19,6 +19,7 @@ const app: ReturnType<typeof express> = buildApp(
     {
         internalApiKey: config.API_INTERNAL_KEY,
         databaseCa,
+        reserveStock: config.ORDER_RESERVATIONS_ENABLED,
     },
 ).app;
 

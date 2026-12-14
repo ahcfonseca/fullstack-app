@@ -8,9 +8,9 @@ import {
   listCustomerOrders
 } from './orders.repository.js';
 import { idempotencyKeySchema, listOrdersQuerySchema, orderIdSchema, orderSchema } from './orders.schema.js';
-import { createOrder } from './orders.service.js';
+import { cancelOrder, createOrder } from './orders.service.js';
 
-export function createOrdersController(db: Pool) {
+export function createOrdersController(db: Pool, options: { reserveStock?: boolean } = {}) {
   const list: RequestHandler = async (request, response) => {
     const parsed = listOrdersQuerySchema.safeParse(request.query);
 
@@ -58,6 +58,7 @@ export function createOrdersController(db: Pool) {
         response.locals.user.id,
         parsed.data.items,
         parsedKey.data,
+        options.reserveStock,
       );
 
       writeLog('info', 'order_checkout_completed', {
@@ -125,5 +126,38 @@ export function createOrdersController(db: Pool) {
     response.json({ ...order, items });
   };
 
-  return { create, getById, list };
+  const cancel: RequestHandler = async (request, response) => {
+    const parsed = orderIdSchema.safeParse(request.params.id);
+
+    if (!parsed.success) {
+      response.status(400).json({
+        error: 'Invalid order ID.',
+      });
+      return;
+    }
+
+    const result = await cancelOrder(db, response.locals.user.id, parsed.data);
+    if (result === 'not-found') {
+      response.status(404).json({ error: 'Order not found.' });
+      return;
+    }
+    if (result === 'conflict') {
+      response.status(409).json({ error: 'Paid orders cannot be cancelled.' });
+      return;
+    }
+    if (result === 'expired') {
+      response.status(409).json({ error: 'Expired orders cannot be cancelled.' });
+      return;
+    }
+    writeLog('info', 'order_cancelled', {
+      requestId: response.locals.requestId,
+      orderId: parsed.data,
+      method: request.method,
+      route: request.route?.path ?? 'unmatched',
+      status: 204,
+    });
+    response.status(204).send();
+  };
+
+  return { create, getById, list, cancel };
 }

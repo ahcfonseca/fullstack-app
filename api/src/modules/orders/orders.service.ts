@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { enqueueOrderEvent } from './order-events.repository.js';
 import { hashOrderItems } from './order-fingerprint.js';
 import type { OrderItem, PricedOrderItem } from './orders.types.js';
 import { IdempotencyConflict, StockUnavailable } from './orders.errors.js';
@@ -10,13 +11,59 @@ import {
     insertOrder,
     insertOrderItem,
     linkIdempotencyKeyToOrder,
+    lockCustomerOrder,
+    listOrderStockItems,
+    restoreProductStock,
+    markOrderCancelled,
 } from './orders.repository.js';
+
+export async function cancelOrder(
+    db: Pool,
+    customerId: number,
+    orderId: number,
+): Promise<'cancelled' | 'not-found' | 'conflict' | 'expired'> {
+    const client = await db.connect();
+    try {
+        await client.query('BEGIN');
+        const order = await lockCustomerOrder(client, orderId, customerId);
+        if (!order) {
+            await client.query('ROLLBACK');
+            return 'not-found';
+        }
+        if (order.orderStatus === 'cancelled') {
+            await client.query('COMMIT');
+            return 'cancelled';
+        }
+        if (order.orderStatus === 'expired') {
+            await client.query('COMMIT');
+            return 'expired';
+        }
+        if (order.paymentStatus !== 'pending') {
+            await client.query('ROLLBACK');
+            return 'conflict';
+        }
+        const items = await listOrderStockItems(client, orderId);
+        for (const item of items) {
+            await restoreProductStock(client, item.productId, item.quantity);
+        }
+        await markOrderCancelled(client, orderId);
+        await enqueueOrderEvent(client, orderId, 'cancelled');
+        await client.query('COMMIT');
+        return 'cancelled';
+    } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+    } finally {
+        client.release();
+    }
+}
 
 export async function createOrder(
     db: Pool,
     customerId: number,
     items: OrderItem[],
     idempotencyKey?: string,
+    reserveStock = false,
 ) {
 
     const payloadHash = idempotencyKey
@@ -96,7 +143,7 @@ export async function createOrder(
             });
         }
 
-        const order = await insertOrder(client, customerId, totalCents);
+        const order = await insertOrder(client, customerId, totalCents, reserveStock);
 
         for (const item of orderItems) {
             await insertOrderItem(client, order.id, item);
@@ -112,6 +159,7 @@ export async function createOrder(
         }
 
         await clearPurchasedCart(client, customerId);
+        await enqueueOrderEvent(client, order.id, 'placed');
         await client.query('COMMIT');
 
         return order;

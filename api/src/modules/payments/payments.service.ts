@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { enqueueOrderEvent } from '../orders/order-events.repository.js';
 import { PaymentEventConflict } from './payments.errors.js';
 import {
     findPaymentEventById,
@@ -32,6 +33,7 @@ export async function processPaymentEvent(
         }
 
         await markOrderAsPaid(client, orderId);
+        await enqueueOrderEvent(client, orderId, 'paid');
 
         await client.query('COMMIT');
     } catch (error) {

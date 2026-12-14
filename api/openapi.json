@@ -1102,7 +1102,9 @@
                       "quantity": 2,
                       "unitPriceCents": 24900
                     }
-                  ]
+                  ],
+                  "orderStatus": "placed",
+                  "reservationExpiresAt": null
                 }
               }
             }
@@ -1159,7 +1161,7 @@
         "tags": [
           "Payments"
         ],
-        "description": "Study-only simulator, registered only when NODE_ENV is not production. Requires an authenticated administrator and the configured internal API key. This is not a real payment gateway and does not charge money. The event and paid order status are committed in the same transaction. Repeating an event for the same order succeeds with 204 without another update. Reusing its eventId for another order returns 409. The route is absent in production, including for administrators; the JSON 404 documented below applies only when the simulator is enabled and the order does not exist.",
+        "description": "Study-only simulator, registered only when NODE_ENV is not production. Requires an authenticated administrator and the configured internal API key. This is not a real payment gateway and does not charge money. The event and paid order status are committed in the same transaction. Repeating an event for the same order succeeds with 204 without another update. Reusing its eventId for another order returns 409. The route is absent in production, including for administrators; the JSON 404 documented below applies only when the simulator is enabled and the order does not exist. Cancelled orders, expired orders, and reservations past their deadline cannot be paid; the event insertion is rolled back and the API returns 409.",
         "x-local-only": true,
         "security": [
           {
@@ -1233,7 +1235,7 @@
             }
           },
           "409": {
-            "description": "The event identifier is already associated with a different order.",
+            "description": "The event identifier is already associated with a different order. Also returned when the order is cancelled.",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -2011,6 +2013,104 @@
         },
         "description": "The customer is determined by the session. Concurrent replacements are serialized in the database; the last completed replacement wins. This does not reserve stock. Checkout rechecks prices and availability."
       }
+    },
+    "/orders/{id}/cancel": {
+      "post": {
+        "operationId": "cancelCustomerOrder",
+        "summary": "Cancel an unpaid order owned by the authenticated customer",
+        "tags": [
+          "Orders"
+        ],
+        "description": "Only placed orders with pending payment can be cancelled. The order row is locked and stock is restored in product ID order in the same transaction. Repeating a cancellation returns 204 without restoring stock twice. Paid orders return 409; foreign orders return 404. Historical items and totals are retained. Expired orders return 409. Timed stock reservations are opt-in and require a running order worker.",
+        "security": [
+          {
+            "internalApiKey": [],
+            "userSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Order cancelled, or already cancelled. Empty response body.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "description": "The order identifier is invalid.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Invalid order ID."
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "No order with this ID belongs to the current customer.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Order not found."
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The order has been paid or its reservation has already expired.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Paid orders cannot be cancelled."
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2356,7 +2456,9 @@
           "id",
           "totalCents",
           "createdAt",
-          "paymentStatus"
+          "paymentStatus",
+          "orderStatus",
+          "reservationExpiresAt"
         ],
         "properties": {
           "id": {
@@ -2380,6 +2482,23 @@
               "paid"
             ],
             "description": "The current payment status of the order."
+          },
+          "orderStatus": {
+            "type": "string",
+            "enum": [
+              "placed",
+              "cancelled",
+              "expired"
+            ],
+            "description": "Order lifecycle state, separate from paymentStatus. Cancellation does not delete history."
+          },
+          "reservationExpiresAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Optional 15-minute stock reservation deadline. Null when timed reservations were not enabled at checkout."
           }
         }
       },

@@ -8,6 +8,22 @@ import {
 import { orderDetailsSchema, ordersResponseSchema } from '@/features/orders/order.schema';
 import { createApiHeaders } from './headers';
 
+export async function cancelCustomerOrder(token: string, orderId: number) {
+    const apiUrl = process.env.API_URL;
+    if (!apiUrl) throw new Error('API_URL is missing.');
+    const response = await fetch(new URL(`/orders/${orderId}/cancel`, apiUrl), {
+        method: 'POST',
+        headers: createApiHeaders({ Authorization: `Bearer ${token}` }),
+        cache: 'no-store',
+        signal: AbortSignal.timeout(5000),
+    });
+    if (response.status === 401) return 'unauthenticated' as const;
+    if (response.status === 404) return 'not-found' as const;
+    if (response.status === 409) return 'conflict' as const;
+    if (response.status !== 204) throw new Error('Unable to cancel the order.');
+    return 'cancelled' as const;
+}
+
 export async function submitOrder(
     input: CheckoutInput,
     token: string,

@@ -20,6 +20,7 @@ import { createMetrics } from './observability/metrics.js';
 type AppOptions = {
   internalApiKey?: string;
   databaseCa?: string;
+  reserveStock?: boolean;
 };
 
 export function buildApp(databaseUrl: string, options: AppOptions = {}) {
@@ -52,7 +53,7 @@ export function buildApp(databaseUrl: string, options: AppOptions = {}) {
   app.use(createProfileRouter(db));
   app.use(createWishlistsRouter(db));
   app.use(createCartsRouter(db));
-  app.use(createOrdersRouter(db));
+  app.use(createOrdersRouter(db, { reserveStock: options.reserveStock }));
   app.use(createAuthRouter(db, {
     requireLoginOrigin: Boolean(options.internalApiKey),
   }));

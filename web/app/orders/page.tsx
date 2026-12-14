@@ -70,6 +70,7 @@ export default async function OrdersPage({
                         {result.items.map((order) => (
                             <li key={order.id} className={styles.order}>
                                 <h2>Order #{order.id}</h2>
+                                <p>Order status: {order.orderStatus === 'cancelled' ? 'Cancelled' : order.orderStatus === 'expired' ? 'Expired' : 'Placed'}</p>
                                 <p>
                                     Placed on{' '}
                                     <time dateTime={order.createdAt}>

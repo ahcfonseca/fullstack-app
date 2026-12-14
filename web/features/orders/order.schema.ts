@@ -5,6 +5,8 @@ export const orderSchema = z.object({
     totalCents: z.number().int().positive(),
     createdAt: z.iso.datetime(),
     paymentStatus: z.enum(['pending', 'paid']),
+    orderStatus: z.enum(['placed', 'cancelled', 'expired']),
+    reservationExpiresAt: z.iso.datetime().nullable(),
 });
 
 export const ordersResponseSchema = z.object({

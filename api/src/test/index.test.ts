@@ -22,6 +22,7 @@ import '../modules/products/products.test.js';
 import '../modules/auth/auth.test.js';
 import '../modules/users/users.test.js';
 import '../modules/orders/orders.test.js';
+import '../modules/orders/order-worker.test.js';
 import '../modules/payments/payments.test.js';
 import '../app.test.js';
 import '../integrations/payments/payment-provider.test.js';

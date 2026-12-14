@@ -10,6 +10,8 @@ type CustomerOrder = {
   totalCents: number;
   createdAt: Date;
   paymentStatus: 'pending' | 'paid';
+  orderStatus: 'placed' | 'cancelled' | 'expired';
+  reservationExpiresAt: Date | null;
 };
 
 export async function findCustomerOrderById(
@@ -22,7 +24,9 @@ export async function findCustomerOrderById(
     id,
     total_cents AS "totalCents",
     created_at AS "createdAt",
-    payment_status AS "paymentStatus"
+    payment_status AS "paymentStatus",
+    order_status AS "orderStatus",
+    reservation_expires_at AS "reservationExpiresAt"
      FROM orders
      WHERE id = $1 AND customer_id = $2`,
     [orderId, customerId],
@@ -104,12 +108,13 @@ export async function insertOrder(
   client: PoolClient,
   customerId: number,
   totalCents: number,
+  reserveStock = false,
 ): Promise<{ id: number; totalCents: number }> {
   const result = await client.query<{ id: number; totalCents: number }>(
-    `INSERT INTO orders (customer_id, total_cents)
-     VALUES ($1, $2)
+    `INSERT INTO orders (customer_id, total_cents, reservation_expires_at)
+     VALUES ($1, $2, CASE WHEN $3 THEN CURRENT_TIMESTAMP + INTERVAL '15 minutes' ELSE NULL END)
      RETURNING id, total_cents AS "totalCents"`,
-    [customerId, totalCents],
+    [customerId, totalCents, reserveStock],
   );
 
   return result.rows[0];
@@ -139,7 +144,9 @@ export async function listCustomerOrders(
     id,
     total_cents AS "totalCents",
     created_at AS "createdAt",
-    payment_status AS "paymentStatus"
+    payment_status AS "paymentStatus",
+    order_status AS "orderStatus",
+    reservation_expires_at AS "reservationExpiresAt"
      FROM orders
      WHERE customer_id = $1
      ORDER BY created_at DESC, id DESC
@@ -177,4 +184,77 @@ export async function listCustomerOrderItems(
   );
 
   return result.rows;
+}
+
+type LockedCustomerOrder = {
+  id: number;
+  orderStatus: 'placed' | 'cancelled' | 'expired';
+  paymentStatus: 'pending' | 'paid';
+};
+
+export async function lockCustomerOrder(
+  client: PoolClient,
+  orderId: number,
+  customerId: number,
+): Promise<LockedCustomerOrder | undefined> {
+  const result = await client.query<LockedCustomerOrder>(
+    `SELECT
+       id,
+       order_status AS "orderStatus",
+       payment_status AS "paymentStatus"
+     FROM orders
+     WHERE id = $1 AND customer_id = $2
+     FOR UPDATE`,
+    [orderId, customerId],
+  );
+
+  return result.rows[0];
+}
+
+export async function listOrderStockItems(
+  client: PoolClient,
+  orderId: number,
+): Promise<{ productId: number; quantity: number }[]> {
+  const result = await client.query<{
+    productId: number;
+    quantity: number;
+  }>(
+    `SELECT product_id AS "productId", quantity
+     FROM order_items
+     WHERE order_id = $1
+     ORDER BY product_id`,
+    [orderId],
+  );
+
+  return result.rows;
+}
+
+export async function restoreProductStock(
+  client: PoolClient,
+  productId: number,
+  quantity: number,
+): Promise<void> {
+  const result = await client.query(
+    `UPDATE products
+     SET stock = stock + $2
+     WHERE id = $1
+     RETURNING id`,
+    [productId, quantity],
+  );
+
+  if (result.rows.length === 0) {
+    throw new Error('Unable to restore product stock.');
+  }
+}
+
+export async function markOrderCancelled(
+  client: PoolClient,
+  orderId: number,
+): Promise<void> {
+  await client.query(
+    `UPDATE orders
+     SET order_status = 'cancelled'
+     WHERE id = $1`,
+    [orderId],
+  );
 }

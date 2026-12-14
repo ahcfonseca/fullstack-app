@@ -483,12 +483,12 @@ agora para a lição 11; esta lição ainda não está integralmente concluída.
 **Conceito.** Segurança é uma propriedade contínua da aplicação. Consolide os controles introduzidos nas funcionalidades e verifique as fronteiras entre navegador, Next.js, API e banco.
 
 1. Modele ameaças dos fluxos de login, checkout, administração e serviços externos. Selecione requisitos aplicáveis do OWASP ASVS e registre evidências de verificação.
-2. Implemente logout com revogação da sessão, política de expiração e encerramento de sessões. Acrescente verificação de email. A recuperação de senha foi retirada do escopo do projeto.
+2. Mantenha login, expiração e logout com revogação da sessão atual. Recuperação de senha, verificação de email e gestão ampliada de sessões foram retiradas do escopo do projeto.
 3. Aplique limites de requisições e tamanho de payload, mensagens de autenticação consistentes, limites de tentativas e autorização por recurso. Proteja o cadastro de produtos para admins e teste todas as operações administrativas.
 4. Revise cookies, origem das requisições e proteção contra CSRF nos fluxos com cookies, incluindo Server Actions. Defina CORS quando houver chamadas entre origens, cabeçalhos de segurança e política de conteúdo compatíveis com o frontend. CORS não substitui autorização.
 5. Centralize erros sem retornar stack traces ou SQL ao cliente. Revise logs, dependências, segredos por ambiente e permissões mínimas do usuário do banco. Trate rotação de credenciais e dados pessoais nos procedimentos operacionais.
 
-**Verifique.** Teste logout, token revogado, sessão expirada, redefinição de senha repetida, tentativas sem permissão e acesso a recursos de outro cliente. Confirme os limites configurados e a ausência de segredos no bundle do frontend e nas respostas.
+**Verifique.** Teste logout, token revogado, sessão expirada, tentativas sem permissão e acesso a recursos de outro cliente. Confirme os limites configurados e a ausência de segredos no bundle do frontend e nas respostas.
 
 ## Lição 13 — Estados do pedido e processamento assíncrono
 
@@ -498,9 +498,11 @@ agora para a lição 11; esta lição ainda não está integralmente concluída.
 2. Introduza reservas com expiração quando o pagamento for assíncrono. Garanta que confirmação, cancelamento e expiração concorrentes não devolvam ou consumam estoque duas vezes.
 3. Mova notificações e tarefas demoradas para um worker. Implemente entrega de eventos após commit com outbox transacional quando necessário, evitando perder o evento entre a gravação do pedido e a publicação.
 4. Configure retries com atraso, limites e tratamento de tarefas que continuam falhando. Faça consumidores idempotentes, com deduplicação, e permita investigar e repetir falhas de forma controlada.
-5. Exercite pagamento em sandbox, validação de assinatura de webhooks e eventos duplicados ou fora de ordem. Defina reconciliação para operações cujo resultado ficou desconhecido após um timeout.
+5. Mantenha o pagamento simulado, conforme o escopo acordado. Exercite eventos repetidos, eventos conflitantes, confirmação após cancelamento/expiração e reenvio para resolver um resultado incerto. Provedor real, webhook assinado e estornos reais não fazem parte desta implementação.
 
 **Verifique.** Simule queda do worker, evento repetido, cancelamento simultâneo à confirmação e expiração de reserva. Confirme consistência de estoque, ausência de efeitos duplicados e recuperação após reinício. Mostre os estados e erros correspondentes no frontend.
+
+**Implementação concluída.** Cancelamento autenticado e idempotente, estados separados de pedido/pagamento, reservas opcionais de 15 minutos, expiração por worker, outbox transacional e auditoria assíncrona com deduplicação, retries limitados e reexecução de eventos mortos. O frontend mostra cancelamento e expiração. Consulte `api/ORDER-LIFECYCLE.md` para operação, testes e limites. Reservas ficam desabilitadas até existir worker hospedado; o provisionamento desse processo em produção pertence à entrega operacional.
 
 ## Lição 14 — Entrega, recuperação e capacidade
 

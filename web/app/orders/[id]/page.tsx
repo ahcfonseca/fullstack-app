@@ -1,5 +1,6 @@
 import { Container } from '@/components/layout/container';
 import { getCustomerOrder } from '@/lib/api/orders';
+import { CancelOrderForm } from '@/features/orders/cancel-order-form';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import Link from 'next/link';
@@ -59,6 +60,17 @@ export default async function OrderPage({ params }: OrderPageProps) {
                 </Link>
 
                 <h1 className={styles.title}>Order #{order.id}</h1>
+                <p role={order.orderStatus !== 'placed' ? 'status' : undefined}>
+                    Order status: {order.orderStatus === 'cancelled' ? 'Cancelled' : order.orderStatus === 'expired' ? 'Expired' : 'Placed'}
+                </p>
+                {order.orderStatus === 'placed' && order.paymentStatus === 'pending' && order.reservationExpiresAt && (
+                    <p>Stock reserved until{' '}
+                        <time dateTime={order.reservationExpiresAt}>
+                            {new Date(order.reservationExpiresAt).toLocaleString('en-US', { timeZone: 'UTC' })} UTC
+                        </time>.
+                    </p>
+                )}
+                {order.orderStatus === 'expired' && <p>The reservation expired. Its items have been returned to stock.</p>}
 
                 <p>
                     Payment:{' '}
@@ -88,6 +100,9 @@ export default async function OrderPage({ params }: OrderPageProps) {
                 <p>
                     Total: {currencyFormatter.format(order.totalCents / 100)}
                 </p>
+                {order.orderStatus === 'placed' && order.paymentStatus === 'pending' && (
+                    <CancelOrderForm orderId={order.id} />
+                )}
             </Container>
         </main>
     );

@@ -1,13 +1,298 @@
 import assert from 'node:assert/strict';
-import test, { before, describe } from 'node:test';
+import test, { before, describe, type TestContext } from 'node:test';
 import { Pool } from 'pg';
 import request from 'supertest';
 import { buildApp } from '../../app.js';
 import { resetTestDatabase } from '../../test/setup.js';
 import { login } from '../../test/helpers.js';
+import { cancelOrder } from './orders.service.js';
+import { processPaymentEvent } from '../payments/payments.service.js';
+import { PaymentEventConflict } from '../payments/payments.errors.js';
+
+async function cancellationFixture(t: TestContext) {
+    const db = new Pool({ connectionString: process.env.DATABASE_URL! });
+    const { app, close } = buildApp(process.env.DATABASE_URL!);
+    t.after(close);
+    let orderId: number | undefined;
+    const productIds: number[] = [];
+    t.after(async () => {
+        try {
+            if (orderId !== undefined) {
+                await db.query('DELETE FROM payment_events WHERE order_id = $1', [orderId]);
+                await db.query('DELETE FROM order_items WHERE order_id = $1', [orderId]);
+                await db.query('DELETE FROM orders WHERE id = $1', [orderId]);
+            }
+            await db.query('DELETE FROM products WHERE id = ANY($1::int[])', [productIds]);
+        } finally { await db.end(); }
+    });
+    const product = await db.query<{ id: number }>(
+        `INSERT INTO products (sku, name, price_cents, stock)
+         VALUES ('CANCEL-LIFECYCLE', 'Cancellation fixture', 1000, 8) RETURNING id`,
+    );
+    const productId = product.rows[0].id;
+    productIds.push(productId);
+    const order = await db.query<{ id: number }>(
+        'INSERT INTO orders (customer_id, total_cents) VALUES (1, 2000) RETURNING id',
+    );
+    orderId = order.rows[0].id;
+    await db.query(
+        `INSERT INTO order_items (order_id, product_id, quantity, unit_price_cents)
+         VALUES ($1, $2, 2, 1000)`, [orderId, productId],
+    );
+    const token = await login(app);
+    return { db, app, token, orderId, productId, productIds };
+}
+
+describe('Order cancellation lifecycle', { concurrency: false }, () => {
+    before(resetTestDatabase);
+
+    test('repeated cancellation restores stock only once and remains visible in history', async (t) => {
+        const { db, app, token, orderId, productId } = await cancellationFixture(t);
+        for (let attempt = 0; attempt < 2; attempt++) {
+            const response = await request(app).post(`/orders/${orderId}/cancel`)
+                .set('Authorization', `Bearer ${token}`);
+            assert.equal(response.status, 204);
+        }
+        const stock = await db.query('SELECT stock FROM products WHERE id = $1', [productId]);
+        assert.equal(stock.rows[0].stock, 10);
+        const details = await request(app).get(`/orders/${orderId}`)
+            .set('Authorization', `Bearer ${token}`);
+        assert.equal(details.body.orderStatus, 'cancelled');
+        assert.equal(details.body.items[0].quantity, 2);
+        assert.equal(details.body.totalCents, 2000);
+        const history = await request(app).get('/orders').set('Authorization', `Bearer ${token}`);
+        assert.equal(history.body.items.find((item: { id: number }) => item.id === orderId).orderStatus, 'cancelled');
+    });
+
+    test('concurrent cancellations restore stock only once across app instances', async (t) => {
+        const { db, app, token, orderId, productId } = await cancellationFixture(t);
+        const second = buildApp(process.env.DATABASE_URL!);
+        t.after(second.close);
+        const responses = await Promise.all([app, second.app].map((instance) =>
+            request(instance).post(`/orders/${orderId}/cancel`).set('Authorization', `Bearer ${token}`),
+        ));
+        assert.deepEqual(responses.map((response) => response.status), [204, 204]);
+        const stock = await db.query('SELECT stock FROM products WHERE id = $1', [productId]);
+        assert.equal(stock.rows[0].stock, 10);
+    });
+
+    test('rejects cancellation of a paid order without changing stock', async (t) => {
+        const { db, app, token, orderId, productId } = await cancellationFixture(t);
+        await processPaymentEvent(db, `paid-${orderId}`, orderId);
+        const response = await request(app).post(`/orders/${orderId}/cancel`)
+            .set('Authorization', `Bearer ${token}`);
+        assert.equal(response.status, 409);
+        assert.deepEqual(response.body, { error: 'Paid orders cannot be cancelled.' });
+        const stored = await db.query('SELECT order_status, payment_status FROM orders WHERE id = $1', [orderId]);
+        assert.deepEqual(stored.rows[0], { order_status: 'placed', payment_status: 'paid' });
+        const stock = await db.query('SELECT stock FROM products WHERE id = $1', [productId]);
+        assert.equal(stock.rows[0].stock, 8);
+    });
+
+    test('rejects simulated payment of a cancelled order and rolls back its event', async (t) => {
+        const { db, app, token, orderId } = await cancellationFixture(t);
+        assert.equal(await cancelOrder(db, 1, orderId), 'cancelled');
+        const adminToken = await login(app, 'admin@example.com');
+        const response = await request(app).post('/payments/simulate')
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({ eventId: `cancelled-payment-${orderId}`, orderId });
+        assert.equal(response.status, 409);
+        assert.deepEqual(response.body, { error: 'Cancelled or expired orders cannot be paid.' });
+        const events = await db.query('SELECT event_id FROM payment_events WHERE order_id = $1', [orderId]);
+        assert.equal(events.rows.length, 0);
+        const details = await request(app).get(`/orders/${orderId}`)
+            .set('Authorization', `Bearer ${token}`);
+        assert.equal(details.body.paymentStatus, 'pending');
+    });
+
+    test('serializes payment and cancellation without producing a paid cancelled order', async (t) => {
+        const { db, orderId, productId } = await cancellationFixture(t);
+        const [cancellation, payment] = await Promise.allSettled([
+            cancelOrder(db, 1, orderId),
+            processPaymentEvent(db, `race-${orderId}`, orderId),
+        ]);
+        assert.equal(cancellation.status, 'fulfilled');
+        const stored = await db.query('SELECT order_status, payment_status FROM orders WHERE id = $1', [orderId]);
+        const stock = await db.query('SELECT stock FROM products WHERE id = $1', [productId]);
+        if (stored.rows[0].order_status === 'cancelled') {
+            assert.equal(stored.rows[0].payment_status, 'pending');
+            assert.equal(stock.rows[0].stock, 10);
+            assert.equal(payment.status, 'rejected');
+            if (payment.status === 'rejected') assert.ok(payment.reason instanceof PaymentEventConflict);
+            if (cancellation.status === 'fulfilled') assert.equal(cancellation.value, 'cancelled');
+        } else {
+            assert.equal(stored.rows[0].payment_status, 'paid');
+            assert.equal(stock.rows[0].stock, 8);
+            assert.equal(payment.status, 'fulfilled');
+            if (cancellation.status === 'fulfilled') assert.equal(cancellation.value, 'conflict');
+        }
+    });
+
+    test('rolls back all restored stock when restoring a later item fails', async (t) => {
+        const { db, orderId, productId, productIds } = await cancellationFixture(t);
+        const second = await db.query<{ id: number }>(
+            `INSERT INTO products (sku, name, price_cents, stock)
+             VALUES ('CANCEL-OVERFLOW', 'Overflow fixture', 1000, 2147483647) RETURNING id`,
+        );
+        productIds.push(second.rows[0].id);
+        await db.query(
+            `INSERT INTO order_items (order_id, product_id, quantity, unit_price_cents)
+             VALUES ($1, $2, 1, 1000)`, [orderId, second.rows[0].id],
+        );
+        await assert.rejects(cancelOrder(db, 1, orderId), { code: '22003' });
+        const stock = await db.query('SELECT stock FROM products WHERE id = $1', [productId]);
+        assert.equal(stock.rows[0].stock, 8);
+        const order = await db.query('SELECT order_status FROM orders WHERE id = $1', [orderId]);
+        assert.equal(order.rows[0].order_status, 'placed');
+    });
+
+    test('restores stock for inactive products without reactivating them', async (t) => {
+        const { db, orderId, productId } = await cancellationFixture(t);
+        await db.query('UPDATE products SET active = false WHERE id = $1', [productId]);
+        assert.equal(await cancelOrder(db, 1, orderId), 'cancelled');
+        const stock = await db.query('SELECT stock, active FROM products WHERE id = $1', [productId]);
+        assert.deepEqual(stock.rows[0], { stock: 10, active: false });
+    });
+});
 
 describe('Orders', { concurrency: false }, () => {
   before(resetTestDatabase);
+
+  test('cancels a customer unpaid order and restores its stock', async (t) => {
+      const databaseUrl = process.env.DATABASE_URL!;
+      const { app, close } = buildApp(databaseUrl);
+      const db = new Pool({ connectionString: databaseUrl });
+      t.after(close);
+      let productId: number | undefined;
+      let orderId: number | undefined;
+      t.after(async () => {
+          try {
+              if (orderId !== undefined) {
+                  await db.query('DELETE FROM order_items WHERE order_id = $1', [orderId]);
+                  await db.query('DELETE FROM orders WHERE id = $1', [orderId]);
+              }
+              if (productId !== undefined) {
+                  await db.query('DELETE FROM products WHERE id = $1', [productId]);
+              }
+          } finally {
+              await db.end();
+          }
+      });
+
+      const product = await db.query<{ id: number }>(
+          `INSERT INTO products (sku, name, price_cents, stock)
+           VALUES ('CANCEL-STOCK-001', 'Cancellation test product', 1000, 8)
+           RETURNING id`,
+      );
+      productId = product.rows[0].id;
+      const order = await db.query<{ id: number }>(
+          'INSERT INTO orders (customer_id, total_cents) VALUES (1, 2000) RETURNING id',
+      );
+      orderId = order.rows[0].id;
+      await db.query(
+          `INSERT INTO order_items (order_id, product_id, quantity, unit_price_cents)
+           VALUES ($1, $2, 2, 1000)`,
+          [orderId, productId],
+      );
+
+      const token = await login(app);
+      const response = await request(app)
+          .post(`/orders/${orderId}/cancel`)
+          .set('Authorization', `Bearer ${token}`);
+      assert.equal(response.status, 204);
+      assert.equal(response.text, '');
+
+      const stored = await db.query<{ order_status: string; payment_status: string }>(
+          'SELECT order_status, payment_status FROM orders WHERE id = $1',
+          [orderId],
+      );
+      assert.equal(stored.rows[0].order_status, 'cancelled');
+      assert.equal(stored.rows[0].payment_status, 'pending');
+      const stock = await db.query<{ stock: number }>(
+          'SELECT stock FROM products WHERE id = $1',
+          [productId],
+      );
+      assert.equal(stock.rows[0].stock, 10);
+  });
+
+  test('prevents a customer from cancelling another customer order', async (t) => {
+      const databaseUrl = process.env.DATABASE_URL!;
+      const { app, close } = buildApp(databaseUrl);
+      const db = new Pool({ connectionString: databaseUrl });
+      t.after(close);
+      let createdOrderId: number | undefined;
+      t.after(async () => {
+          try {
+              if (createdOrderId !== undefined) {
+                  await db.query('DELETE FROM orders WHERE id = $1', [createdOrderId]);
+              }
+          } finally {
+              await db.end();
+          }
+      });
+
+      const token = await login(app);
+      const created = await db.query<{ id: number }>(
+          `INSERT INTO orders (customer_id, total_cents)
+           VALUES (2, 1500)
+           RETURNING id`,
+      );
+      const orderId = created.rows[0].id;
+      createdOrderId = orderId;
+      const before = await db.query('SELECT * FROM orders WHERE id = $1', [orderId]);
+
+      const response = await request(app)
+          .post(`/orders/${orderId}/cancel`)
+          .set('Authorization', `Bearer ${token}`);
+
+      assert.equal(response.status, 404);
+      assert.deepEqual(response.body, {
+          error: 'Order not found.',
+      });
+
+      const after = await db.query('SELECT * FROM orders WHERE id = $1', [orderId]);
+      assert.deepEqual(after.rows, before.rows);
+  });
+
+  test('returns not found when cancelling an unknown order', async (t) => {
+      const { app, close } = buildApp(process.env.DATABASE_URL!);
+      t.after(close);
+      const token = await login(app);
+
+      const response = await request(app)
+          .post('/orders/2147483647/cancel')
+          .set('Authorization', `Bearer ${token}`);
+
+      assert.equal(response.status, 404);
+      assert.deepEqual(response.body, {
+          error: 'Order not found.',
+      });
+  });
+
+  test('rejects an invalid order ID when cancelling an order', async (t) => {
+      const { app, close } = buildApp(process.env.DATABASE_URL!);
+      t.after(close);
+      const token = await login(app);
+
+      const response = await request(app)
+          .post('/orders/invalid/cancel')
+          .set('Authorization', `Bearer ${token}`);
+
+      assert.equal(response.status, 400);
+      assert.deepEqual(response.body, {
+          error: 'Invalid order ID.',
+      });
+  });
+
+  test('rejects order cancellation without authentication', async (t) => {
+      const { app, close } = buildApp(process.env.DATABASE_URL!);
+      t.after(close);
+
+      const response = await request(app)
+          .post('/orders/1/cancel');
+
+      assert.equal(response.status, 401);
+  });
 
   test('lists only the authenticated customer orders', async (t) => {
       const databaseUrl = process.env.DATABASE_URL!;
@@ -37,12 +322,16 @@ describe('Orders', { concurrency: false }, () => {
               totalCents: 3000,
               createdAt: '2026-01-03T10:00:00.000Z',
               paymentStatus: 'pending',
+              orderStatus: 'placed',
+              reservationExpiresAt: null,
           },
           {
               id: result.rows[0].id,
               totalCents: 1500,
               createdAt: '2026-01-01T10:00:00.000Z',
               paymentStatus: 'pending',
+              orderStatus: 'placed',
+              reservationExpiresAt: null,
           },
       ]);
   });
@@ -90,6 +379,8 @@ describe('Orders', { concurrency: false }, () => {
               totalCents: 2000,
               createdAt: '2026-02-02T10:00:00.000Z',
               paymentStatus: 'pending',
+              orderStatus: 'placed',
+              reservationExpiresAt: null,
           },
       ]);
       assert.equal(response.body.hasMore, true);

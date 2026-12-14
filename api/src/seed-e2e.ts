@@ -23,7 +23,7 @@ try {
     await client.query('BEGIN');
 
     await client.query(
-      `TRUNCATE TABLE cart_items, carts, wishlist_items, wishlists, registration_attempts, login_origin_attempts, payment_events, idempotency_keys, login_attempts, sessions,
+      `TRUNCATE TABLE order_audit_events, order_outbox, cart_items, carts, wishlist_items, wishlists, registration_attempts, login_origin_attempts, payment_events, idempotency_keys, login_attempts, sessions,
          order_items, orders, products, users RESTART IDENTITY`,
     );
 
@@ -80,6 +80,21 @@ try {
         3,
         '/images/Studio%20One%20product%20image.png',
       ],
+    );
+
+    const expiredCustomer = await client.query<{ id: number }>(
+      'INSERT INTO users (email, password_hash, role) VALUES ($1, $2, $3) RETURNING id',
+      ['expired-order@example.com', passwordHash, 'customer'],
+    );
+    const expiredOrder = await client.query<{ id: number }>(
+      `INSERT INTO orders (customer_id, total_cents, order_status, reservation_expires_at)
+       VALUES ($1, 2500, 'expired', CURRENT_TIMESTAMP - INTERVAL '1 minute') RETURNING id`,
+      [expiredCustomer.rows[0].id],
+    );
+    await client.query(
+      `INSERT INTO order_items (order_id, product_id, quantity, unit_price_cents)
+       SELECT $1, id, 1, 2500 FROM products WHERE sku = 'E2E-HEADPHONES'`,
+      [expiredOrder.rows[0].id],
     );
 
     await client.query('COMMIT');

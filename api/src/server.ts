@@ -5,6 +5,7 @@ const config = loadConfig();
 
 const { app, close } = buildApp(config.DATABASE_URL, {
   internalApiKey: config.API_INTERNAL_KEY,
+  reserveStock: config.ORDER_RESERVATIONS_ENABLED,
 });
 const server = app.listen(config.PORT, config.HOST, () => {
   console.log(`API listening on ${config.HOST}:${config.PORT}`);
