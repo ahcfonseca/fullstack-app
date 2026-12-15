@@ -1,0 +1,53 @@
+groups:
+  - name: techstore-api
+    interval: 15s
+    rules:
+      - alert: ApiUnavailable
+        expr: up{job="techstore-api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: API metrics endpoint is unreachable
+          description: Prometheus has been unable to scrape the API for at least 2 minutes.
+
+      - alert: ApiHighErrorRate
+        expr: |
+          (
+            sum by (job, service, environment) (
+              rate(http_requests_total{job="techstore-api",status=~"5.."}[5m])
+            )
+            /
+            sum by (job, service, environment) (
+              rate(http_requests_total{job="techstore-api"}[5m])
+            )
+          ) > 0.05
+          and
+          sum by (job, service, environment) (
+            increase(http_requests_total{job="techstore-api"}[5m])
+          ) >= 100
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: API HTTP 5xx error rate is elevated
+          description: More than 5% of HTTP requests failed with 5xx responses, with at least 100 requests over 5 minutes, for 2 minutes.
+
+      - alert: ApiHighLatency
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le, job, service, environment) (
+              rate(http_request_duration_seconds_bucket{job="techstore-api"}[5m])
+            )
+          ) > 0.5
+          and
+          sum by (job, service, environment) (
+            increase(http_request_duration_seconds_count{job="techstore-api"}[5m])
+          ) >= 100
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: API HTTP p95 latency is elevated
+          description: HTTP p95 latency exceeds 500 ms, with at least 100 requests over 5 minutes, for 2 minutes.

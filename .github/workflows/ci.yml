@@ -9,6 +9,34 @@ permissions:
   contents: read
 
 jobs:
+  observability:
+    name: Prometheus alert checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Validate Prometheus configuration
+        run: >-
+          docker run --rm --entrypoint /bin/promtool
+          --mount "type=bind,source=$GITHUB_WORKSPACE/observability/prometheus,target=/etc/prometheus,readonly"
+          prom/prometheus:v3.5.0 check config /etc/prometheus/prometheus.yml
+
+      - name: Test alert firing and recovery
+        run: >-
+          docker run --rm --entrypoint /bin/promtool
+          --mount "type=bind,source=$GITHUB_WORKSPACE/observability/prometheus,target=/etc/prometheus,readonly"
+          --workdir /etc/prometheus
+          prom/prometheus:v3.5.0 test rules /etc/prometheus/alerts.test.yml
+
+      - name: Validate local Alertmanager routing
+        run: >-
+          docker run --rm --entrypoint /bin/amtool
+          --mount "type=bind,source=$GITHUB_WORKSPACE/observability/alertmanager,target=/etc/alertmanager,readonly"
+          prom/alertmanager:v0.35.1 check-config /etc/alertmanager/alertmanager.yml
+
   web:
     name: Frontend checks
     runs-on: ubuntu-latest

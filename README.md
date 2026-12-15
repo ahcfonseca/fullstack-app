@@ -549,3 +549,4 @@ Payments remain simulated. Real shipping/logistics and image uploads are not imp
 - [Local catalog load tests and measurements](api/LOAD-TESTING.md).
 - [CI pipeline](.github/workflows/ci.yml).
 - [Deployment, smoke checks, and recovery](DEPLOYMENT.md).
+- [Local observability and tested alert rules](observability/README.md).
