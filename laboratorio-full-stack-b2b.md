@@ -522,10 +522,16 @@ Concluir as pendências da lição 10 usando os fluxos finais da aplicação:
 
 1. Instrumentar o servidor Next.js e propagar o contexto para formar o trace
    completo frontend → API → PostgreSQL.
+   **Validado localmente em 15/12/2026:** trace da home com os dois serviços,
+   63 spans e consultas ao banco; propagação por `traceparent`. Configuração
+   e passos de verificação em `observability/README.md`. Não habilitado em produção.
 2. Adicionar spans de negócio para checkout e pagamento simulado, além de
    métricas dos resultados do checkout que distingam conflitos esperados de
    falhas operacionais.
 3. Configurar e verificar a amostragem dos traces por ambiente.
+   **Configuração local aplicada em 16/12/2026:** `parentbased_always_on` na API
+   e no frontend; fluxo completo observado após reinício. Produção desabilitada.
+   A supressão de traces com pai não amostrado não foi testada separadamente.
 4. Finalizar os dashboards adiados, incluindo erros, resultados do checkout e
    estado do pool.
 5. Definir objetivos de disponibilidade/latência, alertas com volume mínimo e
