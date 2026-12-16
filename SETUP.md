@@ -1,209 +1,226 @@
-# Setup — lição 0
+# Setup and local development
 
-A API usa Express 5, TypeScript e PostgreSQL. Os testes da lição 1 usarão Supertest.
+Installation, local environment configuration, administrator access, and command reference for Techstore. Return to the [project overview](README.md). Commands start at the repository root unless a different directory is specified.
 
-Pré-requisitos: Node.js 24 LTS, npm e Docker Desktop com Compose.
+## Local setup
 
-As dependências estão em `api/package-lock.json` e `web/package-lock.json`.
-Para reinstalar, execute `npm.cmd ci` em cada pasta.
+### Prerequisites
 
-## Iniciar
+- Node.js **24.x** and npm
+- Docker with Docker Compose support
+- Git
+- Local ports `3000`, `3001`, and `5432` available
 
-Depois de instalar e iniciar o Docker Desktop, na raiz:
+Commands below use `npm` and `npx`. On Windows PowerShell, use `npm.cmd` and `npx.cmd` if script execution policy blocks the PowerShell shims.
 
-```powershell
-docker compose up -d
+### 1. Clone and install
+
+```bash
+git clone https://github.com/ahcfonseca/fullstack-app.git
+cd fullstack-app
+npm --prefix api ci
+npm --prefix web ci
 ```
 
-Em dois terminais separados, partindo da raiz:
+Each application has its own dependencies and lockfile. No root-level `npm install` is required.
 
-```powershell
+### 2. Start PostgreSQL
+
+From the repository root:
+
+```bash
+docker compose up -d db
+docker compose exec db pg_isready -U b2b -d b2b
+```
+
+Compose creates the `b2b` database when the volume is first initialized. Create the test databases once:
+
+```bash
+docker compose exec db psql -U b2b -d postgres -c "CREATE DATABASE b2b_test;"
+docker compose exec db psql -U b2b -d postgres -c "CREATE DATABASE b2b_e2e;"
+```
+
+Existing databases do not need to be recreated. Local database credentials are defined in `compose.yaml` and are for local development only.
+
+### 3. Configure environments
+
+Use `api/.env.example` as a reference and create the environment files below. They are ignored by Git. Replace `<local-password>` with the local database password from `compose.yaml`.
+
+**`api/.env`** — development:
+
+```dotenv
+NODE_ENV=development
+DATABASE_URL=postgresql://b2b:<local-password>@127.0.0.1:5432/b2b
+HOST=127.0.0.1
+PORT=3001
+```
+
+**`api/.env.test`** — API tests:
+
+```dotenv
+NODE_ENV=test
+DATABASE_URL=postgresql://b2b:<local-password>@127.0.0.1:5432/b2b_test
+```
+
+**`api/.env.e2e`** — browser tests:
+
+```dotenv
+NODE_ENV=test
+DATABASE_URL=postgresql://b2b:<local-password>@127.0.0.1:5432/b2b_e2e
+```
+
+**`web/.env.local`** — API address used by the Next.js server:
+
+```dotenv
+API_URL=http://127.0.0.1:3001
+```
+
+`API_INTERNAL_KEY` is optional in development. When enabled, configure the same 64-character hexadecimal value in both applications. Do not expose it through a `NEXT_PUBLIC_` variable. Playwright supplies its own internal key for isolated test servers.
+
+Existing shell variables take precedence over files loaded by Node.js. If an old `DATABASE_URL` is overriding your configuration, remove it from the current terminal before starting the applications.
+
+### 4. Apply migrations and seed the catalog
+
+From the repository root, enter `api`:
+
+```bash
 cd api
-npm.cmd run dev
-```
-
-```powershell
-cd web
-npm.cmd run dev
-```
-
-API: http://127.0.0.1:3001/health
-
-Frontend: http://127.0.0.1:3000
-
-## Verificar
-
-Antes de executar, preveja a resposta de `/health` e se ela depende do banco.
-
-```powershell
-Invoke-RestMethod http://127.0.0.1:3001/health
-cd api
-npm.cmd run check
-```
-
-Na pasta `api`, execute `npm.cmd test` para rodar a suíte completa. O ponto de
-entrada é `src/test/index.test.ts`, que carrega os testes dos módulos, de
-configuração, migrations e infraestrutura HTTP. Os grupos executam em sequência
-e cada um prepara novamente os dados de `b2b_test` com `src/test/setup.ts`.
-O helper de login está em `src/test/helpers.ts`. Os testes E2E continuam em
-`web/tests/e2e` e são executados na pasta `web` com `npm.cmd run test:e2e`.
-
-`api/.env` contém apenas a conexão local e é ignorado pelo Git.
-Use `api/.env.example` como modelo caso precise recriá-lo.
-
-## Organização da API após as extrações
-
-```text
-api/src/
-  app.ts                 # Composição dos middlewares e módulos
-  server.ts              # Inicialização e encerramento do servidor local
-  config/env.ts          # Validação das variáveis de ambiente
-  database/              # Pool de conexões, executor de migrations e testes
-  middleware/            # Sessão, chave interna, headers, logs e erros
-  modules/
-    auth/                # Login, logout, sessões, senhas e limitadores
-    health/              # Health e readiness
-    orders/              # Pedidos, transações e idempotência
-    payments/            # Processamento e simulador de pagamentos
-    products/            # Catálogo, cadastro e ajuste de estoque
-    users/               # Perfil do usuário autenticado
-  test/                  # Entrada da suíte, fixtures e helpers compartilhados
-```
-
-Os módulos usam routers, controllers, services, repositories e schemas conforme
-a responsabilidade concreta. Consultas simples não exigem um service adicional.
-As operações transacionais de pedidos e pagamentos recebem o mesmo `PoolClient`
-do início ao fim; o service mantém `BEGIN`, `COMMIT`, `ROLLBACK` e a liberação da
-conexão. Os controllers traduzem resultados e erros para o contrato HTTP.
-
-A entrada da Vercel permanece em `api/server.ts`. Os comandos de migrations e
-seeds continuam na raiz de `api/src`; a extração não altera seus comandos nem
-executa alterações no banco automaticamente.
-
-## Recursos da lição 9
-
-A migration `011_ecommerce_expansion.sql` acrescenta a desativação de produtos,
-nome de exibição do perfil, listas de desejos e carrinho persistente.
-Antes de iniciar uma versão que contém esses recursos, aplique as migrations
-na pasta `api` usando o arquivo de ambiente correspondente:
-
-```powershell
 node --env-file=.env --import=tsx src/migrate.ts
 node --env-file=.env.test --import=tsx src/migrate.ts
 node --env-file=.env.e2e --import=tsx src/migrate.ts
+node --env-file=.env --import=tsx src/seed-catalog.ts
 ```
 
-Para publicar, aplique primeiro a migration de produção e depois faça o deploy:
+The catalog seed inserts sample products and skips existing SKUs. Migrations manage structure; seeds provide initial data. Products can also be created through the administration interface.
 
-```powershell
-node --env-file=.env.production.local --import=tsx src/migrate.ts
+Optionally, create a development customer:
+
+```bash
+npm run seed:dev
 ```
 
-Rotas da interface:
+The development seed is defined in [`api/src/seed-dev.ts`](api/src/seed-dev.ts). You can also create an account at `/register`.
 
-| Página | Acesso e finalidade |
+### 5. Start the API and frontend
+
+Open two terminals, each starting at the repository root.
+
+**API terminal:**
+
+```bash
+cd api
+npm run dev
+```
+
+**Frontend terminal:**
+
+```bash
+cd web
+npm run dev
+```
+
+| Service | Local address |
 | --- | --- |
-| `/admin/products` | Administrador: listar, cadastrar, editar, desativar e reativar produtos; ajustar estoque |
-| `/account` | Usuário autenticado: editar o próprio email e nome de exibição |
-| `/wishlists` | Usuário autenticado: criar e excluir listas |
-| `/wishlists/[id]` | Proprietário: pesquisar produtos, salvar e remover itens sem duplicação |
-| `/orders` e `/orders/[id]` | Cliente: consultar histórico, itens, preços da compra e status do pagamento |
+| Storefront | [http://localhost:3000](http://localhost:3000) |
+| Component catalog | [http://localhost:3000/design-system](http://localhost:3000/design-system) |
+| API health | [http://127.0.0.1:3001/health](http://127.0.0.1:3001/health) |
+| API readiness | [http://127.0.0.1:3001/ready](http://127.0.0.1:3001/ready) |
 
-O popup **My account** dá acesso ao perfil e às listas. O link **Manage products**
-aparece apenas para administradores. A API verifica as permissões em cada
-operação; ocultar o link não substitui autorização.
+`/health` checks application responsiveness; `/ready` also queries the database. Both require `X-Internal-Api-Key` when internal authentication is enabled.
 
-O seed E2E cria `customer@example.com` e `admin@example.com`, ambos com a senha
-de fixture `E2EPassword123!`, somente em `b2b_e2e`. Ele não cria administradores
-em produção. O cadastro público sempre cria clientes.
+Use `Ctrl+C` to stop the application servers. From the root, `docker compose stop db` stops PostgreSQL without removing its data.
 
-Produtos são desativados, sem exclusão física. Eles desaparecem do catálogo e
-não podem ser comprados, mas continuam nos pedidos e nas listas existentes.
-O preço unitário dos pedidos permanece o registrado na compra. O nome do
-produto continua vindo do cadastro atual.
+### Local administrator access
 
-O carrinho de visitantes fica na memória da aba. Ao entrar, seus itens são
-combinados com o carrinho salvo, até 20 produtos e 100 unidades por produto.
-O carrinho autenticado usa `GET /cart` e `PUT /cart`; só IDs e quantidades são
-gravados. Preços e disponibilidade são consultados no banco, e o checkout
-volta a verificá-los. As gravações de uma aba são serializadas; entre abas ou
-dispositivos, a última substituição concluída prevalece. Não há reserva de
-estoque. O checkout limpa o carrinho persistido na mesma transação do pedido.
-Sair limpa a memória da aba e preserva o carrinho salvo para o próximo login.
-Falhas de sincronização aparecem na interface e não apagam os dados do banco.
+Register an account at `/register`. To grant local administrator access, replace the email below with the registered account's email:
 
-O pagamento permanece exclusivamente simulado. A interface em
-`api/src/integrations/payments` permite exercitar confirmação, falha, timeout e
-resposta inconsistente; eventos repetidos continuam idempotentes. Não há
-credenciais de cobrança, provedor real nem chamadas financeiras externas.
-
-Verificações: `npm.cmd test`, `npm.cmd run check`, `npm.cmd run check:openapi`
-e `npm.cmd run build` na API; `npm.cmd run lint`, `npm.cmd run build` e
-`npm.cmd run test:e2e` no frontend. Os testes de expansão ficam em
-`api/src/modules/ecommerce.test.ts` e os do adaptador em
-`api/src/integrations/payments/payment-provider.test.ts`.
-
-## Observabilidade local — lição 10 em andamento
-
-O profile `observability` do Compose publica somente em `127.0.0.1`:
-Prometheus em `9090`, Grafana em `3003` e OpenTelemetry Collector em `4318`
-(OTLP HTTP). A fonte Prometheus é provisionada por arquivo. O dashboard criado
-pela interface fica no volume `grafana-data`; a finalização dos painéis foi
-adiada durante o exercício.
-
-O Collector recebe traces, limita memória, agrupa em lotes, escreve um resumo
-com o exportador `debug` e encaminha os spans ao Tempo por OTLP gRPC na rede
-interna do Compose. O Tempo 2.x monolítico usa o volume `tempo-data`, com WAL,
-blocos locais e retenção de 24 horas. `tempo-init` prepara somente o proprietário
-da raiz desse volume antes de iniciar o Tempo como usuário `10001`.
-A API HTTP do Tempo e a porta OTLP gRPC não são publicadas no host.
-Para iniciar ou atualizar essa stack, na raiz:
-
-```powershell
-docker compose --profile observability up -d --force-recreate tempo otel-collector grafana
+```bash
+docker compose exec db psql -U b2b -d b2b -c "UPDATE users SET role = 'admin' WHERE email = 'admin@example.com';"
 ```
 
-Pare a API anterior para liberar a porta `3001`. Na pasta `api`, execute:
+Sign in again and visit `/admin/products`, or select **My account → Manage products**. Public registration never grants administrator permissions.
 
-```powershell
-npm.cmd run dev:trace
+## Command reference
+
+### API — run inside `api`
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Development server with reload and `.env` variables |
+| `npm run dev:trace` | Local server with OpenTelemetry tracing |
+| `npm run check` | Type checking, including tests |
+| `npm run check:openapi` | HTTP contract validation |
+| `npm test` | Test suite with `.env.test` |
+| `npm run test:ci` | Tests using environment variables supplied by the caller |
+| `npm run build` | Compile to `dist/` |
+| `npm start` | Run `dist/server.js`; environment variables must already be configured |
+| `npm run migrate` | Apply migrations using the current `DATABASE_URL` |
+| `npm run seed:dev` | Create a development customer in `b2b` |
+
+`start` and `migrate` do not load `.env` automatically. To select a migration environment explicitly, use `node --env-file=... --import=tsx src/migrate.ts`.
+
+### Frontend — run inside `web`
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Development server with reload |
+| `npm run lint` | ESLint checks |
+| `npm run build` | Production build |
+| `npm start` | Serve an existing production build |
+| `npm run test:e2e` | Full browser test suite |
+| `npm run test:e2e -- tests/e2e/design-system.spec.ts` | Component catalog tests |
+| `npm run test:visual` | Compare desktop/mobile catalog and dialog screenshots against versioned Windows references |
+| `npm run test:visual:update` | Regenerate visual references after an intentional design change; inspect images before committing |
+
+Use `dev` for local development. `build` followed by `start` allows production-mode rendering checks, but sign-in/registration in that mode require a trusted Vercel origin. E2E runs provide their own test configuration; a normal local `start` does not use that configuration.
+
+## Database
+
+`b2b`, `b2b_test`, and `b2b_e2e` separate development, API integration tests, and browser tests. Performance benchmarks use a dedicated local database, `b2b_performance`.
+
+[`api/migrations`](api/migrations) covers the catalog, orders, accounts/sessions, product details, authentication/registration limits, idempotency, simulated payments, the order-history index, and ecommerce expansion.
+
+The runner records migration names in `schema_migrations`, sorts execution, uses one transaction per migration, and acquires an advisory lock to coordinate concurrent runners. Repeated execution applies only unrecorded migrations. Subsequent schema changes should use new migration files.
+
+Persistence uses primary/foreign keys, `UNIQUE` and `CHECK` constraints, parameterized SQL, and a bounded connection pool with timeouts. The `orders_customer_created_id_idx` index supports customer history ordered by date and ID. Query-plan analysis uses `EXPLAIN ANALYZE`, buffers, and sequential/index scan comparisons.
+
+Inspect local tables and migration history from the repository root:
+
+```bash
+docker compose exec db psql -U b2b -d b2b -c "\dt"
+docker compose exec db psql -U b2b -d b2b -c "SELECT name, applied_at FROM schema_migrations ORDER BY name;"
 ```
 
-Em outro terminal, na raiz:
+`api/scripts/baseline.sql` supports legacy databases whose existing schema was verified before migration tracking was introduced. It is not part of a fresh installation: use the migration runner for an empty database.
 
-```powershell
-curl.exe -s -o NUL http://127.0.0.1:3001/products
-docker compose logs --tail=30 otel-collector
+
+## Testing
+
+After applying migrations to `b2b_test` and `b2b_e2e`, run the API checks from `api/`:
+
+```bash
+npm run check
+npm run check:openapi
+npm test
+npm run build
 ```
 
-Aguarde até dez segundos para os lotes. O Collector deve indicar spans recebidos.
-Se a chave interna estiver configurada localmente, navegue pelo frontend, que
-já envia a chave pelo servidor, em vez de usar curl sem autenticação.
+The API suite starts at `api/src/test/index.test.ts`. Shared setup resets `b2b_test`; never configure these tests against a database whose data must be preserved.
 
-Abra `http://localhost:3003`, entre no Grafana e use **Explore → Tempo**.
-Selecione os últimos 15 minutos e execute a consulta TraceQL:
+From `web/`, run:
 
-```traceql
-{ resource.service.name = "techstore-api" }
+```bash
+npm run lint
+npx playwright install chromium
+npm run test:e2e
 ```
 
-Gere novas chamadas de `/products` após iniciar o Tempo. Os lotes anteriormente
-enviados somente ao exportador `debug` não foram armazenados. Ao abrir um trace,
-confira a operação HTTP e seus spans de Express/PostgreSQL. A persistência do
-Grafana e do Tempo usa volumes distintos. Não use `docker compose down -v` para
-reiniciar a stack: esse comando também remove os volumes dos dados locais.
+Playwright resets `b2b_e2e`, prepares customer and administrator fixtures using [`api/src/seed-e2e.ts`](api/src/seed-e2e.ts), and starts isolated servers on ports 3100 and 3101. Do not start those servers manually. Fixture accounts are local test data and must not be reused in production.
 
-`dev:trace` carrega o hook ESM, o suporte TypeScript e o SDK antes de importar
-o servidor. Instrumenta HTTP, Express e PostgreSQL, excluindo `/metrics` dos
-traces. O SDK envia lotes pendentes ao encerrar. Esse ponto de entrada é local
-e recusa execução em produção ou na Vercel. `npm.cmd run dev` continua sem
-inicializar tracing.
+## Operational guides
 
-O exportador seguro preserva IDs, parentesco e duração, restringe atributos e
-metadados e remove detalhes de exceções e nomes arbitrários. Não são exportados
-corpos, cookies, cabeçalhos de autenticação, URLs completas ou texto SQL.
-
-`api/src/observability/tracing.integration.test.ts` verifica HTTP → PostgreSQL
-→ OTLP com um receptor temporário e `b2b_test`, sem containers de observabilidade.
-Os logs já incluem IDs do trace quando há span ativo. Continuam pendentes:
-tracing do Next.js, amostragem e exercícios de incidentes.
+- [Local tracing, sampling, log correlation, metrics, and alerts](observability/README.md)
+- [Deployment, smoke checks, and recovery](DEPLOYMENT.md)
+- [Order lifecycle and background worker](api/ORDER-LIFECYCLE.md)
+- [Database backup and restore](api/BACKUP-RESTORE.md)
+- [Catalog load testing](api/LOAD-TESTING.md)
