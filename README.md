@@ -257,6 +257,8 @@ See the [deployment runbook](DEPLOYMENT.md) for configuration, smoke checks, and
 
 ## Current limitations and roadmap
 
+The current release is complete within its agreed scope. See [ROADMAP.md](ROADMAP.md) for delivered capabilities, operational limits, and deferred options.
+
 | Area | Remaining work |
 | --- | --- |
 | Order lifecycle | Shipping, refunds, and additional fulfillment states; cancellation and optional reservation expiration are implemented |

@@ -142,3 +142,15 @@ External notification delivery and production monitoring are outside the current
 The user stopped only the development API on port 3001 while keeping Docker and the monitoring services running. Prometheus changed `ApiUnavailable` to firing, and Alertmanager received it with the expected job, instance, service, environment, and critical severity. The API was then restarted; the user confirmed all three Prometheus rules inactive and no active alert in Alertmanager.
 
 This validates local scrape-failure detection, the persistence condition, forwarding to Alertmanager, and resolution after recovery. No external notification receiver or production deployment was involved. Exact detection and recovery durations were not measured, so this exercise establishes no response-time objective.
+
+## Local database incident — 2026-12-17
+
+The user stopped Docker locally and reloaded the storefront. The products section displayed `Products are temporarily unavailable. Please try again later.` while the remaining homepage content stayed available. After restarting Docker and reloading, products were displayed again.
+
+Using the failed request's API log `traceId`, the user opened the matching trace in Tempo. Error status was visible on PostgreSQL `db.query` spans, an Express operation, and `HTTP GET /products`, connected to frontend operations. This validates localized catalog fallback, error log/trace correlation, and recovery after restoring the local dependency. Stopping Docker may also stop the observability containers; this was not an uninterrupted monitoring or alert-delivery drill. No alert firing, exact recovery time, or production behavior was established by this check.
+
+## Remaining scope
+
+- Business spans for checkout/simulated payment and dedicated checkout outcome metrics remain to be implemented. Existing HTTP/database spans and checkout logs are already available.
+- Additional dashboards were deferred. Agreed availability/latency objectives, a live simulator latency drill, and a separate unsampled-parent suppression check have not been completed.
+- Production monitoring, external alert notifications, and production recovery drills remain outside the completed local validation. See [DEPLOYMENT.md](../DEPLOYMENT.md) for deployment and recovery limits.
