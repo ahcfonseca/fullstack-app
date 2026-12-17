@@ -29,13 +29,13 @@ export function SiteHeader({ account }: SiteHeaderProps) {
   const menuButton = useRef<HTMLButtonElement>(null);
 
   const links = navigation.map(({ label, href, category }) => (
-    <a key={label} className="animatedUnderline" href={href} onClick={(event) => {
+    <Link key={label} className="animatedUnderline" href={"/" + href} onClick={(event) => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       if (category) setSelectedCategory(category);
       setMenuOpen(false);
     }}>
       {label}
-    </a>
+    </Link>
   ));
 
   useEffect(() => {

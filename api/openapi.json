@@ -2594,6 +2594,10 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 40
+                    },
+                    "imageUrl": {
+                      "type": "string",
+                      "description": "Current image of the purchased SKU, when available."
                     }
                   }
                 }

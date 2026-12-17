@@ -11,7 +11,7 @@ export default function OrdersError({
     retry: () => void;
 }) {
     return (
-        <main className={styles.main}>
+        <main id="main-content" className={styles.main}>
             <Container>
                 <h1 className={styles.title}>
                     Unable to load your orders.

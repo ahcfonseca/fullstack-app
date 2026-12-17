@@ -5,7 +5,6 @@ import { StorefrontHero } from "@/features/products/storefront-hero";
 import { Suspense } from 'react';
 import { Container } from '@/components/layout/container';
 import { ProductCatalogSection } from '@/features/products/product-catalog-section';
-import { CatalogCategoryProvider } from '@/features/products/catalog-category';
 import { AudioCampaign } from "@/features/products/audio-campaign";
 import { ServicePromises } from "@/components/layout/service-promises";
 import { Journal } from "@/features/journal/journal";
@@ -40,7 +39,7 @@ export const metadata: Metadata = {
 
 export default function Home() {
   return (
-    <CatalogCategoryProvider>
+    <>
       <SiteHeader
         account={
           <Suspense fallback={<span role="status">Loading account...</span>}>
@@ -73,6 +72,6 @@ export default function Home() {
         <Newsletter />
       </main>
       <SiteFooter />
-    </CatalogCategoryProvider>
+    </>
   );
 }

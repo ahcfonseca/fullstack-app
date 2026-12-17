@@ -49,7 +49,7 @@ export function SiteFooter() {
                 <ul>
                   {group.items.map((item) => (
                     <li key={item.label}>
-                      {"href" in item ? <a className="animatedUnderline" href={item.href}>{item.label}</a> : <span>{item.label}</span>}
+                      {"href" in item ? <Link className="animatedUnderline" href={"/" + item.href}>{item.label}</Link> : <span>{item.label}</span>}
                     </li>
                   ))}
                 </ul>

@@ -1,3 +1,4 @@
+import { CatalogCategoryProvider } from '@/features/products/catalog-category';
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import { connection } from "next/server";
@@ -40,7 +41,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${inter.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <CartProvider accountId={accountId} initialItems={initialItems} persistenceAvailable={persistenceAvailable}>{children}</CartProvider>
+        <CartProvider accountId={accountId} initialItems={initialItems} persistenceAvailable={persistenceAvailable}>
+          <CatalogCategoryProvider>{children}</CatalogCategoryProvider>
+        </CartProvider>
       </body>
     </html>
   );

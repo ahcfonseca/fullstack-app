@@ -4,7 +4,7 @@ import styles from './page.module.css';
 
 export default function OrdersLoading() {
     return (
-        <main className={styles.main}>
+        <main id="main-content" className={styles.main}>
             <Container>
                 <h1 className={styles.title}>My orders</h1>
                 <LoadingState label="Loading your orders..." />

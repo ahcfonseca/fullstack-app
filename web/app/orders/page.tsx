@@ -58,7 +58,7 @@ export default async function OrdersPage({
     }
 
     return (
-        <main className={styles.main}>
+        <main id="main-content" className={styles.main}>
             <Container>
                 <Link href="/" className={styles.back}>Continue shopping</Link>
                 <h1 className={styles.title}>My orders</h1>
@@ -70,14 +70,14 @@ export default async function OrdersPage({
                         {result.items.map((order) => (
                             <li key={order.id} className={styles.order}>
                                 <h2>Order #{order.id}</h2>
-                                <p>Order status: {order.orderStatus === 'cancelled' ? 'Cancelled' : order.orderStatus === 'expired' ? 'Expired' : 'Placed'}</p>
+                                <p className={styles.badge} data-status={order.orderStatus}>Order status: {order.orderStatus === 'cancelled' ? 'Cancelled' : order.orderStatus === 'expired' ? 'Expired' : 'Placed'}</p>
                                 <p>
                                     Placed on{' '}
                                     <time dateTime={order.createdAt}>
                                         {dateFormatter.format(new Date(order.createdAt))}
                                     </time>
                                 </p>
-                                <p>{currencyFormatter.format(order.totalCents / 100)}</p>
+                                <p className={styles.amount}>{currencyFormatter.format(order.totalCents / 100)}</p>
                                 <p>
                                     Payment:{' '}
                                     {order.paymentStatus === 'paid' ? 'Paid' : 'Pending'}

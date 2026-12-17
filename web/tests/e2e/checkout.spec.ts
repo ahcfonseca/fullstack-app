@@ -59,6 +59,8 @@ test('signs in, places an order, and views its details from history', async ({ p
   ).toBeVisible();
 
   await page.goto('/orders');
+  await expect(page.getByRole('banner')).toBeVisible();
+  await expect(page.getByRole('contentinfo')).toBeVisible();
 
   const orderCard = page.getByRole('listitem').filter({
     has: page.getByRole('heading', { name: orderLabel, exact: true }),
@@ -67,6 +69,9 @@ test('signs in, places an order, and views its details from history', async ({ p
   await orderCard.getByRole('link', { name: /View order/ }).click();
 
   await expect(page).toHaveURL(`/orders/${orderId}`);
+  await expect(page.getByRole('banner')).toBeVisible();
+  await expect(page.getByRole('contentinfo')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Order summary' })).toBeVisible();
   await expect(page.getByRole('heading', {
     name: orderLabel,
     exact: true,
