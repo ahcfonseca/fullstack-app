@@ -1,5 +1,6 @@
 "use client";
 
+import underline from "@/styles/underline.module.css";
 import { CartMenu } from '@/features/cart/cart-menu';
 import { categories, useCatalogCategory } from '@/features/products/catalog-category';
 import Link from "next/link";
@@ -29,7 +30,7 @@ export function SiteHeader({ account }: SiteHeaderProps) {
   const menuButton = useRef<HTMLButtonElement>(null);
 
   const links = navigation.map(({ label, href, category }) => (
-    <Link key={label} className="animatedUnderline" href={"/" + href} onClick={(event) => {
+    <Link key={label} className={underline.animatedUnderline} href={"/" + href} onClick={(event) => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       if (category) setSelectedCategory(category);
       setMenuOpen(false);

@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import underline from "@/styles/underline.module.css";
 import Image from "next/image";
 import { useState, type ReactNode } from "react";
 import styles from "./storefront-hero.module.css";
@@ -67,7 +68,7 @@ export function HeroCarousel({ children, imageSrc, imageAlt }: Props) {
           </div>
           <figcaption className={styles.caption} aria-live="polite" aria-atomic="true">
             <span>{failed ? "Image unavailable. Try again." : slide.caption}</span>
-            <a className="animatedUnderline" href="#products">Meet the {slide.product}</a>
+            <a className={underline.animatedUnderline} href="#products">Meet the {slide.product}</a>
           </figcaption>
         </figure>
       </div>

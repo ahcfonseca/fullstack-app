@@ -1,5 +1,6 @@
 "use client";
 
+import underline from "@/styles/underline.module.css";
 import { useCatalogCategory } from "./catalog-category";
 import { Container } from "@/components/layout/container";
 import { CategoryBar } from "./category-bar";
@@ -23,7 +24,7 @@ export function ProductCatalog({ products: allProducts }: { products: Product[] 
               <p className={styles.eyebrow}>THE GOOD STUFF</p>
               <h2 id="products-title">Objects of everyday joy.</h2>
             </div>
-            <button className={styles.explore + " animatedUnderline"} type="button" onClick={() => setSelectedCategory("all")}>
+            <button className={styles.explore + " " + underline.animatedUnderline} type="button" onClick={() => setSelectedCategory("all")}>
               Explore all products
             </button>
           </div>

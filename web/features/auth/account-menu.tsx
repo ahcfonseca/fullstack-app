@@ -1,5 +1,6 @@
 'use client';
 
+import underline from "@/styles/underline.module.css";
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { useActionState, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -64,7 +65,7 @@ export function AccountMenu({ user }: { user: User }) {
       <button
         ref={triggerRef}
         type="button"
-        className={styles.trigger + " animatedUnderline"}
+        className={styles.trigger + " " + underline.animatedUnderline}
         popoverTarget={popupId}
         aria-haspopup="dialog"
       >

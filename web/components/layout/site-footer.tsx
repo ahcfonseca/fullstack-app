@@ -1,3 +1,4 @@
+import underline from "@/styles/underline.module.css";
 import Link from "next/link";
 import { Container } from "./container";
 import styles from "./site-footer.module.css";
@@ -37,7 +38,7 @@ export function SiteFooter() {
       <Container>
         <div className={styles.content}>
           <div>
-            <Link href="/" className={styles.brand + " animatedUnderline"} aria-label="Techstore home">
+            <Link href="/" className={styles.brand + " " + underline.animatedUnderline} aria-label="Techstore home">
               <strong>tech</strong><span>store</span>
             </Link>
             <p className={styles.statement}>Less, but better.<br />Tech for a life well lived.</p>
@@ -49,7 +50,7 @@ export function SiteFooter() {
                 <ul>
                   {group.items.map((item) => (
                     <li key={item.label}>
-                      {"href" in item ? <Link className="animatedUnderline" href={"/" + item.href}>{item.label}</Link> : <span>{item.label}</span>}
+                      {"href" in item ? <Link className={underline.animatedUnderline} href={"/" + item.href}>{item.label}</Link> : <span>{item.label}</span>}
                     </li>
                   ))}
                 </ul>

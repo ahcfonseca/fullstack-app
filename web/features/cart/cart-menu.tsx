@@ -1,5 +1,6 @@
 'use client';
 
+import underline from "@/styles/underline.module.css";
 import { Button, ButtonLink } from '@/components/ui/button';
 import { useId } from 'react';
 import { CartContent } from './cart-content';
@@ -29,7 +30,7 @@ export function CartMenu() {
                     <path d="M5 7h14l1 14H4L5 7Z" />
                     <path d="M9 8V5a3 3 0 0 1 6 0v3" />
                 </svg>
-                <span className={styles.label + " animatedUnderline"}>Bag ({itemCount})</span>
+                <span className={styles.label + " " + underline.animatedUnderline}>Bag ({itemCount})</span>
             </button>
 
             <div
