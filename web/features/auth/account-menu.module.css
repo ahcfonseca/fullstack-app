@@ -9,11 +9,6 @@
   cursor: pointer;
 }
 
-.trigger:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.3em;
-}
-
 .popup {
   position: fixed;
   inset: auto;
@@ -90,11 +85,17 @@
   font-size: var(--font-size-small);
 }
 
+.links {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-4);
+}
+
 .ordersLink {
   display: flex;
   align-items: center;
-  min-height: var(--control-min-height);
-  margin-top: var(--space-4);
+  min-height: 2rem;
+  justify-self: start;
   color: var(--color-text);
   text-decoration: underline;
   text-underline-offset: 0.3em;

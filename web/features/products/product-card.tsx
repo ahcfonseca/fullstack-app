@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { useCart } from '@/features/cart/cart-provider';
+import { useAddToBagAnimation } from '@/features/cart/use-add-to-bag-animation';
 import Image from "next/image";
 import type { Product } from "./product";
 import styles from "./product-card.module.css";
@@ -15,6 +16,7 @@ const priceFormatter = new Intl.NumberFormat("en-US", {
 
 export function ProductCard({ product }: { product: Product }) {
   const { items, addItem, checkoutLocked } = useCart();
+  const { imageRef, animateAddToBag } = useAddToBagAnimation();
 
   const quantityInCart = items.find(
     (item) => item.product.id === product.id,
@@ -26,6 +28,7 @@ export function ProductCard({ product }: { product: Product }) {
     <article className={styles.card} aria-labelledby={product.id + "-name"}>
       <div className={styles.visual}>
         {product.imageUrl ? <Image
+          ref={imageRef}
           src={product.imageUrl}
           alt={product.name}
           fill
@@ -42,7 +45,11 @@ export function ProductCard({ product }: { product: Product }) {
       </div>
       <div className={styles.actions}>
         <Button variant="secondary" className={styles.addButton} disabled={checkoutLocked || quantityInCart >= quantityLimit}
-          onClick={() => addItem(product)} aria-label={"Add " + product.name + " to bag"}>
+          onClick={() => {
+            if (!quantityInCart && items.length >= 20) return;
+            addItem(product);
+            animateAddToBag();
+          }} aria-label={"Add " + product.name + " to bag"}>
           {product.stock === 0 ? "Out of stock" : <>
             <span className={styles.desktopLabel}>Add to bag +</span>
             <span className={styles.mobileLabel}>+ Add</span>

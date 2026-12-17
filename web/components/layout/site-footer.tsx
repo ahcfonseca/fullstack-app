@@ -37,7 +37,7 @@ export function SiteFooter() {
       <Container>
         <div className={styles.content}>
           <div>
-            <Link href="/" className={styles.brand} aria-label="Techstore home">
+            <Link href="/" className={styles.brand + " animatedUnderline"} aria-label="Techstore home">
               <strong>tech</strong><span>store</span>
             </Link>
             <p className={styles.statement}>Less, but better.<br />Tech for a life well lived.</p>
@@ -49,7 +49,7 @@ export function SiteFooter() {
                 <ul>
                   {group.items.map((item) => (
                     <li key={item.label}>
-                      {"href" in item ? <a href={item.href}>{item.label}</a> : <span>{item.label}</span>}
+                      {"href" in item ? <a className="animatedUnderline" href={item.href}>{item.label}</a> : <span>{item.label}</span>}
                     </li>
                   ))}
                 </ul>

@@ -19,6 +19,34 @@ body {
   outline-offset: var(--focus-ring-offset);
 }
 
+.animatedUnderline {
+  position: relative;
+}
+
+.animatedUnderline::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: calc(50% + 0.7em);
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 220ms var(--ease-standard);
+  pointer-events: none;
+}
+
+.animatedUnderline:is(:hover, :focus-visible)::after,
+button:is(:hover, :focus-visible) > .animatedUnderline::after {
+  transform: scaleX(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animatedUnderline::after {
+    transition: none;
+  }
+}
+
 ::selection {
   background: var(--color-accent);
   color: var(--color-on-accent);

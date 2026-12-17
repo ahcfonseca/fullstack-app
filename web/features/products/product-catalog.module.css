@@ -37,8 +37,6 @@
   cursor: pointer;
 }
 
-.explore:hover { text-decoration: underline; text-underline-offset: 0.3em; }
-
 .grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

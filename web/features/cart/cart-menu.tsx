@@ -25,11 +25,11 @@ export function CartMenu() {
                 aria-haspopup="dialog"
                 aria-label={`Shopping bag, ${itemCount} items`}
             >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
+                <svg viewBox="0 0 24 24" aria-hidden="true" data-shopping-bag-icon>
                     <path d="M5 7h14l1 14H4L5 7Z" />
                     <path d="M9 8V5a3 3 0 0 1 6 0v3" />
                 </svg>
-                <span className={styles.label}>Bag ({itemCount})</span>
+                <span className={styles.label + " animatedUnderline"}>Bag ({itemCount})</span>
             </button>
 
             <div

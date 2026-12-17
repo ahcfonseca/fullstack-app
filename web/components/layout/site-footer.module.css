@@ -20,6 +20,10 @@
   letter-spacing: -0.07em;
 }
 
+.brand::after {
+  top: 100%;
+}
+
 .brand strong {
   font-weight: var(--font-weight-bold);
 }
@@ -54,17 +58,15 @@
   line-height: 1.4;
 }
 
+.navigation li a {
+  width: fit-content;
+}
+
 .navigation li a,
 .navigation li span {
   display: flex;
   align-items: center;
   min-height: var(--control-min-height);
-}
-
-.navigation a:hover,
-.brand:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.3em;
 }
 
 .legal {

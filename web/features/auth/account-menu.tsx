@@ -64,7 +64,7 @@ export function AccountMenu({ user }: { user: User }) {
       <button
         ref={triggerRef}
         type="button"
-        className={styles.trigger}
+        className={styles.trigger + " animatedUnderline"}
         popoverTarget={popupId}
         aria-haspopup="dialog"
       >
@@ -103,16 +103,18 @@ export function AccountMenu({ user }: { user: User }) {
             <dd>{user.role === 'admin' ? 'Administrator' : 'Customer'}</dd>
           </div>
         </dl>
-        <Link href="/account" className={styles.ordersLink} onClick={() => popupRef.current?.hidePopover()}>My profile ↗</Link>
-        <Link href="/wishlists" className={styles.ordersLink} onClick={() => popupRef.current?.hidePopover()}>Wishlists ↗</Link>
-        {user.role === 'admin' && <Link href="/admin/products" className={styles.ordersLink} onClick={() => popupRef.current?.hidePopover()}>Manage products ↗</Link>}
-        <Link
-          href="/orders"
-          className={styles.ordersLink}
-          onClick={() => popupRef.current?.hidePopover()}
-        >
-          My orders ↗
-        </Link>
+        <nav className={styles.links} aria-label="Account navigation">
+          <Link href="/account" className={styles.ordersLink} onClick={() => popupRef.current?.hidePopover()}>My profile ↗</Link>
+          <Link href="/wishlists" className={styles.ordersLink} onClick={() => popupRef.current?.hidePopover()}>Wishlists ↗</Link>
+          {user.role === 'admin' && <Link href="/admin/products" className={styles.ordersLink} onClick={() => popupRef.current?.hidePopover()}>Manage products ↗</Link>}
+          <Link
+            href="/orders"
+            className={styles.ordersLink}
+            onClick={() => popupRef.current?.hidePopover()}
+          >
+            My orders ↗
+          </Link>
+        </nav>
         <form action={logoutFormAction} className={styles.logout}>
           {logoutState.error && (
             <p role="alert" className={styles.error}>

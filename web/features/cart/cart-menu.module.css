@@ -26,11 +26,6 @@
     stroke-linejoin: round;
 }
 
-.trigger:hover .label {
-    text-decoration: underline;
-    text-underline-offset: 0.3em;
-}
-
 @media (max-width: 55rem) {
     .label {
         display: none;

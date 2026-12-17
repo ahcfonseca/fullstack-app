@@ -36,7 +36,7 @@ export function StorefrontHero({ imageSrc, imageAlt }: StorefrontHeroProps) {
             </div>
             <figcaption className={styles.caption}>
               <span>SOUND, REIMAGINED.</span>
-              <a href="#products">Meet the Studio One</a>
+              <a className="animatedUnderline" href="#products">Meet the Studio One</a>
             </figcaption>
           </figure>
         </div>
