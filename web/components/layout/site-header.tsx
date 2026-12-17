@@ -1,6 +1,7 @@
 "use client";
 
 import { CartMenu } from '@/features/cart/cart-menu';
+import { categories, useCatalogCategory } from '@/features/products/catalog-category';
 import Link from "next/link";
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from "react";
@@ -8,11 +9,12 @@ import { Container } from "./container";
 import styles from "./site-header.module.css";
 
 const navigation = [
-  { label: "Discover", href: "#discover" },
-  { label: "Shop all", href: "#products" },
-  { label: "Phones", href: "#products" },
-  { label: "Audio", href: "#audio" },
-  { label: "Wearables", href: "#products" },
+  { label: "Discover", href: "#discover", category: null },
+  ...categories.map(({ id, label }) => ({
+    label: id === "all" ? "Shop all" : label,
+    href: "#products",
+    category: id,
+  })),
 ];
 
 type SiteHeaderProps = {
@@ -20,10 +22,21 @@ type SiteHeaderProps = {
 };
 
 export function SiteHeader({ account }: SiteHeaderProps) {
+  const { setSelectedCategory } = useCatalogCategory();
   const [menuOpen, setMenuOpen] = useState(false);
   const [isStuck, setIsStuck] = useState(false);
   const announcementRef = useRef<HTMLDivElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
+
+  const links = navigation.map(({ label, href, category }) => (
+    <a key={label} className="animatedUnderline" href={href} onClick={(event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      if (category) setSelectedCategory(category);
+      setMenuOpen(false);
+    }}>
+      {label}
+    </a>
+  ));
 
   useEffect(() => {
     const announcement = announcementRef.current;
@@ -71,9 +84,7 @@ export function SiteHeader({ account }: SiteHeaderProps) {
             <strong>tech</strong><span>store</span>
           </Link>
           <nav className={styles.desktopNav} aria-label="Main navigation">
-            {navigation.map((item) => (
-              <a className="animatedUnderline" key={item.label} href={item.href}>{item.label}</a>
-            ))}
+            {links}
           </nav>
           <div className={styles.actions}>
             <div className={styles.account}>
@@ -104,11 +115,7 @@ export function SiteHeader({ account }: SiteHeaderProps) {
 
         <nav id="mobile-navigation" className={styles.mobileNav} aria-label="Mobile navigation" hidden={!menuOpen}>
           <Container>
-            {navigation.map((item) => (
-              <a key={item.label} href={item.href} onClick={() => setMenuOpen(false)}>
-                {item.label}
-              </a>
-            ))}
+            {links}
           </Container>
         </nav>
       </header>

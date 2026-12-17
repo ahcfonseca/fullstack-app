@@ -6,12 +6,7 @@ import { Button } from "@/components/ui/button";
 import styles from "./category-bar.module.css";
 import type { CategoryId } from "./storefront-products";
 
-const categories = [
-  { id: "all", label: "All tech" },
-  { id: "phones", label: "Phones" },
-  { id: "audio", label: "Audio" },
-  { id: "wearables", label: "Wearables" },
-] as const;
+import { categories } from "./catalog-category";
 
 type CategoryBarProps = {
   selectedCategory: CategoryId;
@@ -22,7 +17,7 @@ export function CategoryBar({ selectedCategory, onCategoryChange }: CategoryBarP
   const labelId = useId();
 
   return (
-    <section id="products" className={styles.section} aria-labelledby={labelId}>
+    <section className={styles.section} aria-labelledby={labelId}>
       <Container className={styles.content}>
         <h2 id={labelId} className={styles.label}>YOUR WORLD. UPGRADED.</h2>
         <div className={styles.categories} role="group" aria-labelledby={labelId}>

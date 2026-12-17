@@ -5,6 +5,7 @@ import { StorefrontHero } from "@/features/products/storefront-hero";
 import { Suspense } from 'react';
 import { Container } from '@/components/layout/container';
 import { ProductCatalogSection } from '@/features/products/product-catalog-section';
+import { CatalogCategoryProvider } from '@/features/products/catalog-category';
 import { AudioCampaign } from "@/features/products/audio-campaign";
 import { ServicePromises } from "@/components/layout/service-promises";
 import { Journal } from "@/features/journal/journal";
@@ -39,7 +40,7 @@ export const metadata: Metadata = {
 
 export default function Home() {
   return (
-    <>
+    <CatalogCategoryProvider>
       <SiteHeader
         account={
           <Suspense fallback={<span role="status">Loading account...</span>}>
@@ -52,15 +53,17 @@ export default function Home() {
           imageSrc="/images/hero-product.png"
           imageAlt="Sage green Studio One wireless headphones on a soft green background"
         />
-        <Suspense
-          fallback={
-            <Container>
-              <p role="status">Loading products...</p>
-            </Container>
-          }
-        >
-          <ProductCatalogSection />
-        </Suspense>
+        <div id="products" style={{ scrollMarginTop: '5.5rem' }}>
+          <Suspense
+            fallback={
+              <Container>
+                <p role="status">Loading products...</p>
+              </Container>
+            }
+          >
+            <ProductCatalogSection />
+          </Suspense>
+        </div>
         <AudioCampaign
           imageSrc="/images/Everyday listening campaign.png"
           imageAlt="A person enjoying music outdoors wearing sage green headphones"
@@ -70,6 +73,6 @@ export default function Home() {
         <Newsletter />
       </main>
       <SiteFooter />
-    </>
+    </CatalogCategoryProvider>
   );
 }

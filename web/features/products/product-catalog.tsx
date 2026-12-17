@@ -1,15 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useCatalogCategory } from "./catalog-category";
 import { Container } from "@/components/layout/container";
 import { CategoryBar } from "./category-bar";
 import { ProductCard } from "./product-card";
-import type { CategoryId } from "./storefront-products";
 import type { Product } from "./product";
 import styles from "./product-catalog.module.css";
 
 export function ProductCatalog({ products: allProducts }: { products: Product[] }) {
-  const [selectedCategory, setSelectedCategory] = useState<CategoryId>("all");
+  const { selectedCategory, setSelectedCategory } = useCatalogCategory();
   const products = allProducts.filter(
     (product) => selectedCategory === "all" || product.category === selectedCategory,
   );
