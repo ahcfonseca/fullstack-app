@@ -81,6 +81,7 @@ export default async function OrderPage({ params }: OrderPageProps) {
                     {order.items.map((item) => (
                         <li key={item.productId} className={styles.order}>
                             <h2>{item.name}</h2>
+                            {item.colorName && <p>{item.colorName} ? {item.sku}</p>}
 
                             <p>Quantity: {item.quantity}</p>
                             <p>

@@ -118,7 +118,7 @@
   font-size: var(--font-size-small);
 }
 
-.actions svg {
+.iconButton > svg {
   width: 1.5rem;
   height: 1.5rem;
   fill: none;

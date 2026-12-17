@@ -11,4 +11,4 @@ export type Product = {
   imageUrl: string | null;
 };
 
-export type CreateProductInput = Omit<Product, 'id'>;
+export type CreateProductInput = Omit<Product, 'id'> & { parentSku?: string; colorName?: string; colorHex?: string };

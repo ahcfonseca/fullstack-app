@@ -8,18 +8,7 @@ import { useState } from "react";
 import type { Product } from "./product";
 import styles from "./product-card.module.css";
 
-const finishes = new Map([
-  ["STUDIO-ONE", { name: "Sage", color: "#869681" }],
-  ["PHONE-2A", { name: "Silver", color: "#d1d1ce" }],
-  ["ARC-WATCH", { name: "Sand", color: "#d2bea3" }],
-  ["BUDS-AIR", { name: "Ivory", color: "#ede7df" }],
-]);
 
-const alternatives = [
-  { name: "Graphite", color: "#383839" },
-  { name: "Green", color: "#218259" },
-  { name: "Orange", color: "#f27930" },
-];
 
 const priceFormatter = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -28,12 +17,13 @@ const priceFormatter = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 2,
 });
 
-export function ProductCard({ product }: { product: Product }) {
+export function ProductCard({ product: root }: { product: Product }) {
   const { items, addItem, checkoutLocked } = useCart();
   const { imageRef, animateAddToBag } = useAddToBagAnimation();
-  const [selectedColor, setSelectedColor] = useState<string>();
-  const original = finishes.get(product.sku);
-  const preview = original && alternatives.find(({ name }) => name === selectedColor);
+  const [selectedId, setSelectedId] = useState<number>();
+  const variants = root.variants;
+  const selected = variants?.find(variant => variant.id === selectedId) ?? variants?.[0];
+  const product = selected ? { ...root, ...selected, variants: undefined } : root;
 
   const quantityInCart = items.find(
     (item) => item.product.id === product.id,
@@ -42,44 +32,40 @@ export function ProductCard({ product }: { product: Product }) {
   const quantityLimit = Math.min(product.stock, 100);
 
   return (
-    <article className={styles.card} aria-labelledby={product.id + "-name"}>
+    <article className={styles.card} aria-labelledby={root.id + "-name"}>
       <div className={styles.visual}>
         {product.imageUrl ? <Image
           ref={imageRef}
-          src={preview ? `/images/${product.sku.toLowerCase()}-${preview.name.toLowerCase()}.webp` : product.imageUrl}
-          alt={preview ? `${product.name} in ${preview.name}` : product.name}
+          src={product.imageUrl}
+          alt={product.colorName ? product.name + " in " + product.colorName : product.name}
           fill
           sizes="(max-width: 600px) 45vw, (max-width: 1024px) 44vw, (max-width: 1440px) 23vw, 313px"
           className={styles.image}
         /> : <span className={styles.placeholder}>Image unavailable</span>}
-        {selectedColor && (
-          <span key={selectedColor} className={styles.lightSweep} aria-hidden="true" />
+        {selectedId && (
+          <span key={selectedId} className={styles.lightSweep} aria-hidden="true" />
         )}
       </div>
       <div className={styles.details}>
         <div className={styles.heading}>
-          <h3 id={product.id + "-name"}>{product.name}</h3>
+          <h3 id={root.id + "-name"}>{product.name}</h3>
           <p>{priceFormatter.format(product.priceCents / 100)}</p>
         </div>
         <p className={styles.description}>{product.description}</p>
       </div>
       <div className={styles.actions}>
-        {original && product.imageUrl && (
+        {variants && variants.length > 0 && (
           <div className={styles.colors} role="group" aria-label={`Preview ${product.name} colors`}>
-            {[original, ...alternatives].map((finish) => (
+            {variants.map((finish) => (
               <button
-                key={finish.name}
+                key={finish.colorName}
                 type="button"
-                aria-label={finish.name}
-                title={finish.name}
-                aria-pressed={finish.name === (preview ?? original).name}
-                onClick={() => {
-                  if (finish.name !== (preview ?? original).name) {
-                    setSelectedColor(finish.name);
-                  }
-                }}
+                aria-label={finish.colorName}
+                title={finish.colorName}
+                aria-pressed={finish.id === selected?.id}
+                onClick={() => { if (finish.id !== selected?.id) setSelectedId(finish.id); }}
               >
-                <span style={{ backgroundColor: finish.color }} />
+                <span style={{ backgroundColor: finish.colorHex }} />
               </button>
             ))}
           </div>

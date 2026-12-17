@@ -1,3 +1,4 @@
+import { skuItemSchema } from '../products/sku-item.schema.js';
 import { z } from 'zod';
 
 export const orderIdSchema = z.coerce.number().int().min(1).max(2147483647);
@@ -10,10 +11,7 @@ export const idempotencyKeySchema = z.string()
 
 export const orderSchema = z.object({
   items: z.array(
-    z.object({
-      productId: z.number().int().min(1).max(2147483647),
-      quantity: z.number().int().min(1).max(100),
-    }),
+    skuItemSchema,
   ).min(1).max(20),
 }).refine(
   ({ items }) =>

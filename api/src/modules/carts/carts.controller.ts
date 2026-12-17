@@ -1,11 +1,9 @@
 import type { RequestHandler } from 'express';
 import type { Pool } from 'pg';
+import { skuItemSchema } from '../products/sku-item.schema.js';
 import { z } from 'zod';
 import { CartProductUnavailable, readCart, replaceCart } from './carts.repository.js';
-const cartSchema = z.object({ items: z.array(z.object({
-        productId: z.number().int().min(1).max(2147483647),
-        quantity: z.number().int().min(1).max(100),
-    })).max(20) }).refine(({ items }) => new Set(items.map((item) => item.productId)).size === items.length);
+const cartSchema = z.object({ items: z.array(skuItemSchema).max(20) }).refine(({ items }) => new Set(items.map((item) => item.productId)).size === items.length);
 export function createCartsController(db: Pool) {
     const get: RequestHandler = async (_request, response) => {
         response.json({ items: await readCart(db, response.locals.user.id) });

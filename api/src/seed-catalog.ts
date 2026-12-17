@@ -78,6 +78,7 @@ try {
             insertedCount += result.rowCount ?? 0;
         }
 
+        await client.query('SELECT seed_storefront_variants()');
         await client.query('COMMIT');
         console.log(`Catalog seed completed. Inserted ${insertedCount} products.`);
     } catch (error) {

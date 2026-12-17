@@ -11,28 +11,46 @@ export async function listProducts(
   db: Pool,
   input: ListProductsInput,
 ) {
-  const result = await db.query<Product>(
+  const result = await db.query<Product & { variants: unknown }>(
     `SELECT id, sku, name, description, category,
        price_cents AS "priceCents",
-       image_url AS "imageUrl", stock
-     FROM products
-     WHERE active AND name ILIKE $3
+       image_url AS "imageUrl", stock,
+       (SELECT json_agg(json_build_object(
+          'id', v.variant_id, 'sku', sku.sku, 'colorName', v.color_name,
+          'colorHex', v.color_hex, 'imageUrl', sku.image_url,
+          'priceCents', sku.price_cents, 'stock', sku.stock
+        ) ORDER BY (v.variant_id = p.id) DESC, v.variant_id)
+        FROM product_variants v JOIN products sku ON sku.id=v.variant_id
+        WHERE v.product_id=p.id AND sku.active) AS variants
+     FROM products p
+     WHERE active AND NOT EXISTS (
+       SELECT 1 FROM product_variants v WHERE v.variant_id=p.id AND v.product_id<>p.id
+     ) AND name ILIKE $3
      ORDER BY id
      LIMIT $1 OFFSET $2`,
     [input.limit, input.offset, `%${input.query.trim()}%`],
   );
 
-  return result.rows;
+  return result.rows.map(({ variants, ...product }) => variants ? { ...product, variants } : product);
 }
 
 export async function createProduct(db: Pool, input: CreateProductInput) {
   const result = await db.query<Product>(
-    `INSERT INTO products
+    `WITH parent AS (
+       SELECT p.id FROM products p JOIN product_variants v ON v.variant_id=p.id
+       WHERE p.sku=$8 AND v.product_id=p.id FOR UPDATE OF p
+     ), created AS (
+     INSERT INTO products
        (sku, name, price_cents, stock, description, category, image_url)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     SELECT $1, $2, $3, $4, $5, $6, $7 WHERE $8::text IS NULL OR EXISTS (SELECT 1 FROM parent)
      RETURNING id, sku, name, description, category,
                price_cents AS "priceCents",
-               image_url AS "imageUrl", stock`,
+               image_url AS "imageUrl", stock
+     ), linked AS (
+       INSERT INTO product_variants (product_id,variant_id,color_name,color_hex)
+       SELECT coalesce((SELECT id FROM parent),id), id, $9, $10 FROM created WHERE $9::text IS NOT NULL
+     )
+     SELECT * FROM created`,
     [
       input.sku,
       input.name,
@@ -41,6 +59,7 @@ export async function createProduct(db: Pool, input: CreateProductInput) {
       input.description,
       input.category,
       input.imageUrl,
+      input.parentSku ?? null, input.colorName ?? null, input.colorHex ?? null,
     ],
   );
 

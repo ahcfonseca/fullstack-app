@@ -17,6 +17,8 @@ export const ordersResponseSchema = z.object({
 export type Order = z.infer<typeof orderSchema>;
 
 export const orderItemSchema = z.object({
+    sku: z.string().optional(),
+    colorName: z.string().optional(),
     productId: z.number().int().positive(),
     name: z.string(),
     quantity: z.number().int().positive(),

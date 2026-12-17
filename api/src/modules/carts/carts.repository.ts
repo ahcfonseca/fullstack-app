@@ -2,13 +2,14 @@ import type { Pool } from 'pg';
 import type { Product } from '../products/products.types.js';
 export type CartInput = { productId: number; quantity: number }[];
 export async function readCart(db: Pool, customerId: number) {
-  const result = await db.query<Product & { quantity: number }>(
+  const result = await db.query<Product & { quantity: number; colorName: string | null; colorHex: string | null }>(
     `SELECT p.id, p.sku, p.name, p.description, p.category, p.price_cents AS "priceCents",
-      p.image_url AS "imageUrl", CASE WHEN p.active THEN p.stock ELSE 0 END AS stock, i.quantity
+      p.image_url AS "imageUrl", CASE WHEN p.active THEN p.stock ELSE 0 END AS stock, i.quantity, v.color_name AS "colorName", v.color_hex AS "colorHex"
      FROM cart_items i JOIN products p ON p.id=i.product_id
+     LEFT JOIN product_variants v ON v.variant_id=p.id
      WHERE i.customer_id=$1 ORDER BY p.id`, [customerId],
   );
-  return result.rows.map(({ quantity, ...product }) => ({ product, quantity }));
+  return result.rows.map(({ quantity, colorName, colorHex, ...product }) => ({ product: colorName ? { ...product, colorName, colorHex } : product, quantity }));
 }
 export class CartProductUnavailable extends Error {}
 export async function replaceCart(db: Pool, customerId: number, items: CartInput) {

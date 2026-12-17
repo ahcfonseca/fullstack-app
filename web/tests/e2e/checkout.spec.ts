@@ -32,6 +32,7 @@ test('signs in, places an order, and views its details from history', async ({ p
   }).click();
 
   await expect(page).toHaveURL('/checkout');
+  await expect(page.getByRole('link', { name: 'Sign in to your account' })).toHaveCount(0);
 
   await page.getByRole('button', {
     name: 'Place order',

@@ -58,11 +58,16 @@ export function createProductsController(db: Pool) {
     }
 
     const { description, category, imageUrl } = parsedDetails.data;
-    const { sku, name } = identity.data;
+    const { sku, name, parentSku, colorName, colorHex } = identity.data;
+    if (Boolean(colorName) !== Boolean(colorHex) || (parentSku && !colorName)) {
+      response.status(400).json({ error: 'Provide a color name and hex value for the variant.' });
+      return;
+    }
     const { priceCents, stock } = inventory.data;
 
     try {
       const product = await createProduct(db, {
+        parentSku, colorName, colorHex,
         sku: sku.trim(),
         name: name.trim(),
         priceCents,
@@ -72,6 +77,10 @@ export function createProductsController(db: Pool) {
         imageUrl,
       });
 
+      if (!product) {
+        response.status(400).json({ error: 'Use a main SKU with an existing color.' });
+        return;
+      }
       response.status(201).json(product);
     } catch (error) {
       if (error instanceof DuplicateProductSku) {

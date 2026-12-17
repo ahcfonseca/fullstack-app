@@ -3,15 +3,15 @@ import { z } from 'zod';
 export const checkoutSchema = z.object({
     items: z.array(
         z.object({
-            productId: z.number().int().min(1).max(2147483647),
+            variantId: z.number().int().min(1).max(2147483647),
             quantity: z.number().int().min(1).max(100),
         }),
     ).min(1).max(20),
 }).refine(
     ({ items }) =>
-        new Set(items.map((item) => item.productId)).size === items.length,
+        new Set(items.map((item) => item.variantId)).size === items.length,
     {
-        message: 'Duplicate product IDs are not allowed.',
+        message: 'Duplicate variant IDs are not allowed.',
         path: ['items'],
     },
 );

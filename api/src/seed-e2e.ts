@@ -24,7 +24,7 @@ try {
 
     await client.query(
       `TRUNCATE TABLE order_audit_events, order_outbox, cart_items, carts, wishlist_items, wishlists, registration_attempts, login_origin_attempts, payment_events, idempotency_keys, login_attempts, sessions,
-         order_items, orders, products, users RESTART IDENTITY`,
+         order_items, orders, product_variants, products, users RESTART IDENTITY`,
     );
 
     await client.query(

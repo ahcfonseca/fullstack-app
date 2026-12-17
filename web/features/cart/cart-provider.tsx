@@ -71,7 +71,7 @@ export function CartProvider({ children, accountId, initialItems, persistenceAva
     useEffect(() => {
         if (!accountId || !persistenceAvailable || revision <= savedRevision) return;
         const version = ++saveVersion.current;
-        const input = items.map(({ product, quantity }) => ({ productId: product.id, quantity }));
+        const input = items.map(({ product, quantity }) => ({ variantId: product.id, quantity }));
         saveQueue.current = saveQueue.current.then(async () => {
             setPersistenceStatus('saving');
             const result = await persistCartAction(input, accountId);

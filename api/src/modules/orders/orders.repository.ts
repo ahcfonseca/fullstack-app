@@ -169,21 +169,22 @@ export async function listCustomerOrderItems(
   orderId: number,
   customerId: number,
 ): Promise<CustomerOrderItem[]> {
-  const result = await db.query<CustomerOrderItem>(
+  const result = await db.query<CustomerOrderItem & {colorName: string | null; sku: string}>(
     `SELECT
             oi.product_id AS "productId",
-            p.name,
+            p.name, v.color_name AS "colorName", p.sku,
             oi.quantity,
             oi.unit_price_cents AS "unitPriceCents"
          FROM order_items oi
          JOIN orders o ON o.id = oi.order_id
          JOIN products p ON p.id = oi.product_id
+         LEFT JOIN product_variants v ON v.variant_id=p.id
          WHERE oi.order_id = $1 AND o.customer_id = $2
          ORDER BY oi.product_id`,
     [orderId, customerId],
   );
 
-  return result.rows;
+  return result.rows.map(({ colorName, sku, ...item }) => colorName ? { ...item, colorName, sku } : item);
 }
 
 type LockedCustomerOrder = {

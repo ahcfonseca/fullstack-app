@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { connection } from 'next/server';
+import { getCurrentUser } from '@/lib/api/user';
 import { Suspense } from 'react';
 import { Container } from '@/components/layout/container';
 import { AccountStatus } from '@/features/auth/account-status';
@@ -11,6 +13,14 @@ export const metadata: Metadata = {
   title: 'Checkout — Techstore',
   robots: { index: false, follow: false },
 };
+
+async function CheckoutSignIn() {
+  await connection();
+  const user = await getCurrentUser().catch(() => undefined);
+  if (user !== null) return null;
+
+  return <Link href="/login" className={styles.signIn}>Sign in to your account</Link>;
+}
 
 export default function CheckoutPage() {
   return (
@@ -42,7 +52,9 @@ export default function CheckoutPage() {
                 Prices and availability are confirmed when your order is placed.
               </p>
               <CheckoutForm />
-              <Link href="/login" className={styles.signIn}>Sign in to your account</Link>
+              <Suspense fallback={null}>
+                <CheckoutSignIn />
+              </Suspense>
             </section>
           </div>
         </Container>

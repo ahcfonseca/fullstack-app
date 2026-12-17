@@ -14,6 +14,11 @@ export function ProductForm({ product }: { product?: AdminProduct }) {
     return <form action={action} className={styles.form}>
         {product && <input name="id" type="hidden" value={product.id} />}
         <TextField label="SKU" name="sku" defaultValue={product?.sku} required />
+        {!product && <>
+            <TextField label="Main SKU (only for additional colors)" name="parentSku" />
+            <TextField label="Color name (optional)" name="colorName" maxLength={40} />
+            <TextField label="Color hex (optional)" name="colorHex" placeholder="#218259" />
+        </>}
         <TextField label="Product name" name="name" defaultValue={product?.name} required />
         <Textarea label="Description" name="description" defaultValue={product?.description ?? ''} maxLength={500} />
         <Select label="Category" name="category" defaultValue={product?.category ?? 'other'}>

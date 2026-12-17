@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import styles from './cart-content.module.css';
 import { useCart } from './cart-provider';
@@ -12,8 +13,8 @@ const priceFormatter = new Intl.NumberFormat('en-US', {
 export function CartContent() {
     const {
         items,
-        removeItem,
         updateQuantity,
+        removeItem,
         checkoutLocked,
         persistenceStatus,
     } = useCart();
@@ -36,19 +37,25 @@ export function CartContent() {
             <ul className={styles.list}>
                 {items.map(({ product, quantity }) => (
                     <li key={product.id} className={styles.item}>
-                        <h3 className={styles.name}>{product.name}</h3>
-
-                        <p>
-                            {priceFormatter.format(
-                                product.priceCents * quantity / 100,
-                            )}
-                        </p>
+                        <div className={styles.summary}>
+                            {product.imageUrl && <Image className={styles.thumbnail} src={product.imageUrl} alt="" width={88} height={88} />}
+                            <div>
+                                <h3 className={styles.name}>{product.name}</h3>
+                                {product.colorName && (
+                                    <p className={styles.color}>
+                                        <span style={{ backgroundColor: product.colorHex }} />
+                                        {product.colorName}
+                                    </p>
+                                )}
+                                <p className={styles.price}>{priceFormatter.format(product.priceCents * quantity / 100)}</p>
+                            </div>
+                        </div>
 
                         <div className={styles.controls}>
                             <Button
                                 variant="secondary"
                                 disabled={checkoutLocked || quantity <= 1}
-                                aria-label={`Decrease quantity of ${product.name}`}
+                                aria-label={`Decrease quantity of ${product.name}${product.colorName ? " in " + product.colorName : ""}`}
                                 onClick={() => updateQuantity(product.id, quantity - 1)}
                             >
                                 −
@@ -62,21 +69,26 @@ export function CartContent() {
                                     checkoutLocked ||
                                     quantity >= Math.min(product.stock, 100)
                                 }
-                                aria-label={`Increase quantity of ${product.name}`}
+                                aria-label={`Increase quantity of ${product.name}${product.colorName ? " in " + product.colorName : ""}`}
                                 onClick={() => updateQuantity(product.id, quantity + 1)}
                             >
                                 +
                             </Button>
-                        </div>
 
-                        <Button
-                            variant="secondary"
-                            aria-label={`Remove ${product.name} from bag`}
-                            onClick={() => removeItem(product.id)}
-                            disabled={checkoutLocked}
-                        >
-                            Remove
-                        </Button>
+                            <button
+                                type="button"
+                                className={styles.remove}
+                                title="Remove from bag"
+                                aria-label={`Remove ${product.name}${product.colorName ? " in " + product.colorName : ""} from bag`}
+                                onClick={() => removeItem(product.id)}
+                                disabled={checkoutLocked}
+                            >
+                                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                                    stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7" />
+                                </svg>
+                            </button>
+                        </div>
                     </li>
                 ))}
             </ul>

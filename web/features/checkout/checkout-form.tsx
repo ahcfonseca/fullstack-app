@@ -84,7 +84,7 @@ export function CheckoutForm() {
     );
 
     const payload = items.map((item) => ({
-        productId: item.product.id,
+        variantId: item.product.id,
         quantity: item.quantity,
     }));
 

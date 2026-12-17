@@ -3,6 +3,9 @@ import { z } from 'zod';
 export const productIdSchema = z.coerce.number().int().min(1).max(2147483647);
 
 export const productIdentitySchema = z.object({
+  parentSku: z.string().trim().min(1).optional(),
+  colorName: z.string().trim().min(1).max(40).optional(),
+  colorHex: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   sku: z.string().trim().min(1),
   name: z.string().trim().min(1),
 });

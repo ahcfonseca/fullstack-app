@@ -2202,6 +2202,21 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 2147483647
+          },
+          "colorName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "colorHex": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductVariant"
+            }
           }
         }
       },
@@ -2274,6 +2289,19 @@
             "pattern": "^/images/[^\\s?#]+$",
             "default": null,
             "description": "A local path under /images/, or null. String validation applies after trimming."
+          },
+          "parentSku": {
+            "type": "string",
+            "description": "SKU of the main color. Omit to create a standalone product or the first color."
+          },
+          "colorName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "colorHex": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
           }
         }
       },
@@ -2397,21 +2425,39 @@
       "OrderItemInput": {
         "type": "object",
         "required": [
-          "productId",
           "quantity"
         ],
         "properties": {
           "productId": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 2147483647
+            "maximum": 2147483647,
+            "deprecated": true,
+            "description": "Legacy alias for variantId."
           },
           "quantity": {
             "type": "integer",
             "minimum": 1,
             "maximum": 100
+          },
+          "variantId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
           }
-        }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "variantId"
+            ]
+          },
+          {
+            "required": [
+              "productId"
+            ]
+          }
+        ]
       },
       "CreateOrderInput": {
         "type": "object",
@@ -2540,6 +2586,14 @@
                       "type": "integer",
                       "minimum": 1,
                       "description": "The unit price in cents recorded at purchase."
+                    },
+                    "sku": {
+                      "type": "string"
+                    },
+                    "colorName": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
                     }
                   }
                 }
@@ -2777,10 +2831,59 @@
           "items": {
             "type": "array",
             "maxItems": 20,
-            "description": "Distinct product IDs. Prices are always read from the database; inactive products remain in the bag with zero available stock.",
+            "description": "One line per distinct SKU, up to 20. Prices and availability are read from the database.",
             "items": {
               "$ref": "#/components/schemas/OrderItemInput"
             }
+          }
+        }
+      },
+      "ProductVariant": {
+        "type": "object",
+        "required": [
+          "id",
+          "sku",
+          "imageUrl",
+          "priceCents",
+          "stock",
+          "colorName",
+          "colorHex"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "sku": {
+            "type": "string"
+          },
+          "imageUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Product image path, or null if no image is configured."
+          },
+          "priceCents": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "description": "Unit price expressed in cents."
+          },
+          "stock": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "colorName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "colorHex": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
           }
         }
       }

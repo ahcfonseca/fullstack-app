@@ -93,4 +93,36 @@ describe('Ecommerce expansion', { concurrency: false }, () => {
     assert.equal((await request(app).get('/cart')).status, 401);
     assert.equal((await request(app).get('/wishlists')).status, 401);
   });
+
+  test('groups variants and reserves and restores each SKU independently', async t => {
+    const { app, close } = buildApp(process.env.DATABASE_URL!);
+    t.after(close);
+    const admin = 'Bearer ' + await login(app, 'admin@example.com');
+    const user = 'Bearer ' + await login(app);
+    const create = (body: object) => request(app).post('/products').set('Authorization', admin)
+      .send({ name: 'Variant watch', stock: 2, priceCents: 100, ...body }).expect(201);
+    const first = await create({ sku: 'TEST-SAGE', colorName: 'Sage', colorHex: '#869681' });
+    const second = await create({ sku: 'TEST-GREEN', parentSku: 'TEST-SAGE',
+      colorName: 'Green', colorHex: '#218259', priceCents: 200, stock: 1 });
+    async function stocks() {
+      const result = await request(app).get('/products?q=Variant%20watch').expect(200);
+      assert.equal(result.body.items.length, 1);
+      return result.body.items[0].variants.map((v: { stock: number }) => v.stock);
+    }
+    assert.deepEqual(await stocks(), [2, 1]);
+    const items = [first, second].map(r => ({ variantId: r.body.id, quantity: 1 }));
+    await request(app).put('/cart').set('Authorization', user).send({ items }).expect(204);
+    const cart = await request(app).get('/cart').set('Authorization', user).expect(200);
+    assert.deepEqual(cart.body.items.map((i: {product: {colorName: string}}) => i.product.colorName), ['Sage', 'Green']);
+    const order = await request(app).post('/orders').set('Authorization', user).send({ items }).expect(201);
+    assert.equal(order.body.totalCents, 300);
+    assert.deepEqual(await stocks(), [1, 0]);
+    await request(app).post('/orders').set('Authorization', user).send({ items }).expect(409);
+    assert.deepEqual(await stocks(), [1, 0]);
+    const url = '/orders/' + order.body.id;
+    const detail = await request(app).get(url).set('Authorization', user).expect(200);
+    assert.equal(detail.body.items[1].sku, 'TEST-GREEN');
+    await request(app).post(url + '/cancel').set('Authorization', user);
+    assert.deepEqual(await stocks(), [2, 1]);
+  });
 });
