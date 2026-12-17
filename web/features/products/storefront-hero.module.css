@@ -65,6 +65,26 @@
   inset: 0 0 -5.455%;
 }
 
+.frame {
+  position: absolute;
+  inset: 0;
+}
+
+.imageViewport [data-entering="true"] {
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .imageViewport [data-entering="true"] {
+    animation: reveal 480ms ease-out;
+  }
+}
+
+@keyframes reveal {
+  from { opacity: 0; transform: scale(1.025); }
+  to { opacity: 1; transform: scale(1); }
+}
+
 .image {
   object-fit: cover;
   object-position: center top;
@@ -94,10 +114,32 @@
 .collectionNote {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-4);
   margin-top: var(--space-5);
   font-size: 0.6875rem;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  margin-block: -0.75rem;
+}
+
+.controls button {
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+.controls button:hover {
+  background: var(--color-surface-muted);
 }
 
 .desktopNote,
