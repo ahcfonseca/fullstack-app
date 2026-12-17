@@ -14,6 +14,25 @@
   object-fit: cover;
 }
 
+.lightSweep {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(110deg, transparent 24%, rgb(255 255 255 / 36%) 50%, transparent 76%);
+  transform: translateX(100%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lightSweep {
+    animation: lightSweep 550ms ease-in-out;
+  }
+}
+
+@keyframes lightSweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
 .placeholder {
   position: absolute;
   inset: 0;
@@ -57,10 +76,40 @@
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
   gap: var(--space-2);
   margin-top: var(--space-1);
+}
+
+.colors {
+  display: flex;
+  margin-right: auto;
+}
+
+.colors button {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  min-height: var(--control-min-height);
+  cursor: pointer;
+}
+
+.colors span {
+  width: 1rem;
+  height: 1rem;
+  border: 1px solid rgb(0 0 0 / 12%);
+  border-radius: 50%;
+}
+
+.colors button[aria-pressed="true"] span {
+  outline: 1.5px solid currentColor;
+  outline-offset: 3px;
+}
+
+.colors button:hover span {
+  border-color: currentColor;
 }
 
 .addButton {
@@ -88,6 +137,8 @@
 }
 
 @media (max-width: 37.5rem) {
+  .colors button { width: 1.625rem; }
+  .actions .addButton { padding-inline: var(--space-2); font-size: var(--font-size-caption); }
   .visual { aspect-ratio: 169 / 190; }
   .heading h3 { font-size: var(--font-size-small); }
   .heading p { font-size: var(--font-size-caption); }
